@@ -1,0 +1,23 @@
+[project]
+name = "whisperx-transcriber"
+version = "0.1.0"
+description = "Transcribes watched folders and dropped files with WhisperX in WSL"
+requires-python = ">=3.12"
+dependencies = ["PySide6-Essentials>=6.8"]
+
+[project.gui-scripts]
+whisperx-transcriber = "whisperx_transcriber.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-qt>=4.4"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/whisperx_transcriber"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"
