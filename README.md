@@ -6,7 +6,7 @@
 
 **Subtitles for every audiobook, course and film in your folders, made on your own graphics card.**
 
-[Install](#install) · [Use](#use) · [Speech models](#speech-models) · [Troubleshooting](#troubleshooting)
+[Hardware](#hardware-requirements) · [Install](#install) · [Use](#use) · [Speech models](#speech-models) · [Troubleshooting](#troubleshooting)
 
 <p>
 <picture>
@@ -56,14 +56,31 @@ ripe, but I see now they are quite sour."
 | Audiobooks (`.mp3`) | 3 minutes |
 | Videos (`.mkv`), which are far larger to read | 5 minutes |
 
+## Hardware requirements
+
+You need an NVIDIA graphics card: a GTX 16 series, or any RTX card. AMD and Intel graphics, and the GTX 10 series and older, don't work.
+
+How much graphics memory (VRAM) it needs depends on the [speech model](#speech-models):
+
+| | Cohere Transcribe 2.0 | WhisperX (large-v3) |
+|---|---|---|
+| Graphics card | **8 GB** of VRAM or more | **12 GB** of VRAM or more |
+| VRAM used while transcribing | About 6 GB, or up to 9.5 GB if the card has it free | About 10.5 GB |
+| Disk space in WSL | 11 GB | 10 GB, plus a model for each language that gets exact word timing (2.4 GB for Polish) |
+
+Only one speech model is loaded at a time, so using both takes no more VRAM than WhisperX alone. You also need 16 GB of RAM.
+
+The app has only been tested on an RTX 5060 Ti with 16 GB of VRAM, in a PC with 32 GB of RAM. The smaller sizes above are estimates from what it used there.
+
+**If VRAM is short,** close games and other programs that use the graphics card. Cohere Transcribe also switches to smaller batches by itself, which is slower. WhisperX doesn't, so the file ends up in the **Failed** list.
+
 ## Install
 
 You need:
 
 - Windows 11 with [WSL](https://learn.microsoft.com/windows/wsl/install) and a Debian-based distribution such as Ubuntu
-- An NVIDIA graphics card. The app has been tested with 16 GB of memory; WhisperX used up to about 10 GB of it.
+- A PC that meets the [hardware requirements](#hardware-requirements)
 - [uv](https://docs.astral.sh/uv/): `winget install astral-sh.uv`
-- Disk space in WSL: roughly 10 GB for each speech model with its programs
 
 Then, in PowerShell:
 
