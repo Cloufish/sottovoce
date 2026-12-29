@@ -61,7 +61,7 @@ class Controller(QObject):
         self.unavailable: list[str] = []
         self._checked = self._closed = False
         self._checked_for = None  # what the latest check looked at
-        self._scanning = self._scan_again = False
+        self._scanning = False
         self._worker_problem, self._failed_starts, self._crashes = "", 0, 0
         # What the running file is up to. A new object per attempt, so late
         # results of an abandoned attempt can be told apart and ignored.
@@ -139,7 +139,7 @@ class Controller(QObject):
         note = self.pause.describe()
         if self.queue.running:
             return "busy", note or "Transcribing"
-        return "ready", note or "Ready"
+        return "ready", note or ("Looking for new files…" if self._scanning else "Ready")
 
     # --- environment and the old watcher ---------------------------------
 
@@ -171,22 +171,24 @@ class Controller(QObject):
     # --- scanning --------------------------------------------------------
 
     def scan_now(self) -> None:
+        """Does nothing during a scan: starting over each time would mean that
+        a scan slower than the interval never gets anywhere."""
         if self._scanning:
-            self._scan_again = True
             return
         self._scanning = True
         profiles = copy.deepcopy(self.settings.profiles)
+        self.changed.emit()
 
         def done(result, error):
             self._scanning = False
-            if self._scan_again:  # the folders changed meanwhile
-                self._scan_again = False
+            if self.settings.profiles != profiles:  # changed meanwhile
                 self.scan_now()
                 return
             if error:
                 self._write_log(f"Scan failed ({error}); trying again at the next one")
             else:
                 self._scan_done(result)
+            self.changed.emit()
             self.scanned.emit()
 
         self._background(lambda: scan(profiles), done)

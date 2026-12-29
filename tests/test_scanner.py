@@ -4,7 +4,7 @@ import time
 import pytest
 
 from whisperx_transcriber.profiles import Profile
-from whisperx_transcriber.scanner import extended, is_media, scan, subtitles_beside
+from whisperx_transcriber.scanner import extended, is_media, media_in, scan, subtitles_beside
 
 NOW = time.time()
 
@@ -91,3 +91,15 @@ def test_extended_paths():
     assert extended(r"\\nas\m\a") == "\\\\?\\UNC\\nas\\m\\a"
     assert extended("//nas/m/a") == "\\\\?\\UNC\\nas\\m\\a"
     assert extended("\\\\?\\C:\\a") == "\\\\?\\C:\\a"
+
+
+def test_dates_come_with_the_folder_listing(tmp_path, monkeypatch):
+    """Asking for them one by one takes minutes on a network share."""
+    for i in range(3):
+        (tmp_path / f"{i}.mp3").write_bytes(b"x")
+    wanted = {str(p): p.stat().st_mtime for p in tmp_path.iterdir()}
+
+    def slow(path):
+        raise AssertionError("asked for the date of one file")
+    monkeypatch.setattr("os.path.getmtime", slow)
+    assert dict(media_in(str(tmp_path))) == wanted

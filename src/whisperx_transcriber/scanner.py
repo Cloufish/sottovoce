@@ -57,27 +57,44 @@ def subtitles_beside(path: str) -> list[str]:
         return []
 
 
+def _list(folder: str) -> list[os.DirEntry]:
+    try:
+        with os.scandir(folder) as entries:
+            return sorted(entries, key=lambda e: e.name)
+    except OSError:  # it vanished, or the share dropped
+        return []
+
+
 def media_in(folder: str, min_age: float = 0, now: float | None = None, stop_at=frozenset()):
     """Yields (path, mtime) of media without subtitles in a folder and below.
-    Folders whose path_key is in stop_at are left out."""
+    Folders whose path_key is in stop_at are left out.
+
+    Dates come from the folder listing. Asking for them file by file takes
+    minutes when thousands of files on a network share have no subtitles."""
     now = time.time() if now is None else now
-    root = extended(folder)
-    for current, folders, names in os.walk(root):
-        shown = ntpath.normpath(folder + "\\" + current[len(root):])
-        folders[:] = sorted(f for f in folders if f.lower() not in SKIP_FOLDERS and not f.startswith(".")
-                            and path_key(ntpath.join(shown, f)) not in stop_at)
-        subtitles = [n for n in names if n.lower().endswith(".srt")]
-        for name in sorted(names):
-            if not is_media(name) or name.startswith(SKIP_PREFIXES):
+    folder = ntpath.normpath(folder)
+    entries = _list(extended(folder))
+    subtitles = [e.name for e in entries if e.name.lower().endswith(".srt")]
+    inside = []
+    for entry in entries:
+        try:
+            if entry.is_dir():
+                if entry.name.lower() not in SKIP_FOLDERS and not entry.name.startswith(".") \
+                        and not entry.is_symlink() and not entry.is_junction():
+                    inside.append(ntpath.join(folder, entry.name))
                 continue
-            if _matching_subtitles(ntpath.splitext(name)[0], subtitles):
+            if not is_media(entry.name) or entry.name.startswith(SKIP_PREFIXES):
                 continue
-            try:
-                mtime = os.path.getmtime(ntpath.join(current, name))
-            except OSError:  # it vanished, or the share dropped
+            if _matching_subtitles(ntpath.splitext(entry.name)[0], subtitles):
                 continue
-            if now - mtime >= min_age:
-                yield ntpath.join(shown, name), mtime
+            mtime = entry.stat().st_mtime
+        except OSError:
+            continue
+        if now - mtime >= min_age:
+            yield ntpath.join(folder, entry.name), mtime
+    for path in inside:
+        if path_key(path) not in stop_at:
+            yield from media_in(path, min_age, now, stop_at)
 
 
 def scan(profiles: list[Profile], now: float | None = None, min_age: float = MIN_AGE_SECONDS) -> ScanResult:

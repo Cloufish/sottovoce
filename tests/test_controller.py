@@ -1,10 +1,13 @@
 import os
+import threading
 import time
 from pathlib import Path
 
+from whisperx_transcriber import controller as controller_module
 from whisperx_transcriber.environment import Check
 from whisperx_transcriber.legacy import Legacy
 from whisperx_transcriber.profiles import Profile
+from whisperx_transcriber.scanner import scan
 
 
 def names(jobs):
@@ -314,3 +317,40 @@ def test_deleted_subtitles_are_made_again(world, qtbot):
         srt(path).unlink()
         c.scan_now()
         qtbot.waitUntil(lambda: srt(path).exists() and len(c.queue.finished("done")) == expected, timeout=8000)
+
+
+class SlowScan:
+    """Stands in for scan() until the test lets it finish."""
+
+    def __init__(self, monkeypatch):
+        self.seen, self.gate = [], threading.Event()
+        monkeypatch.setattr(controller_module, "scan", self)
+
+    def __call__(self, profiles):
+        self.seen.append(profiles)
+        self.gate.wait(5)
+        return scan(profiles)
+
+
+def test_a_scan_slower_than_the_interval_still_counts(world, qtbot, monkeypatch):
+    world.media("a.mp3", world.watched)
+    slow, c = SlowScan(monkeypatch), world.controller()
+    c.start()
+    qtbot.waitUntil(lambda: c.status() == ("ready", "Looking for new files…"), timeout=5000)
+    c._scan_timer.timeout.emit()
+    c.save_settings()  # nothing about the folders changed
+    slow.gate.set()
+    qtbot.waitUntil(lambda: names(c.queue.finished("done")) == ["a.mp3"], timeout=8000)
+    assert len(slow.seen) == 1
+
+
+def test_changed_folders_are_scanned_again(world, qtbot, monkeypatch):
+    world.media("b.mp3")
+    slow, c = SlowScan(monkeypatch), world.controller()
+    c.start()
+    qtbot.waitUntil(lambda: len(slow.seen) == 1, timeout=5000)
+    world.settings.profiles[1].folders.append(str(world.elsewhere))
+    c.save_settings()
+    slow.gate.set()
+    qtbot.waitUntil(lambda: names(c.queue.finished("done")) == ["b.mp3"], timeout=8000)
+    assert len(slow.seen) == 2 and c.status() == ("ready", "Ready")

@@ -2,6 +2,7 @@
 
 import ctypes
 import getpass
+import os
 import sys
 
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
@@ -57,7 +58,9 @@ def main() -> int:
     if not minimized:
         window.show()
     controller.start()
-    return app.exec()
+    code = app.exec()
+    # Don't wait for a scan of a slow network share. It has nothing to save.
+    os._exit(code)
 
 
 if __name__ == "__main__":
