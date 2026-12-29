@@ -48,6 +48,11 @@ def names(jobs):
     return sorted(os.path.basename(j.path) for j in jobs)
 
 
+def test_the_window_and_tray_say_sottovoce(world, open_window):
+    window, _ = open_window(start=False)
+    assert window.windowTitle() == "Sottovoce" and window.tray.toolTip().startswith("Sottovoce: ")
+
+
 def test_dropping_files(world, open_window, qtbot):
     window, c = open_window()
     page = window.queue_page

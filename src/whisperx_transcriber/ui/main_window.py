@@ -16,7 +16,7 @@ from .queue_page import QueuePage
 from .settings_page import SettingsPage
 from .style import GAP, STATUS_COLOURS, icon, quiet, stylesheet, title
 
-APP_NAME = "WhisperX Transcriber"
+APP_NAME = "Sottovoce"
 
 
 class MainWindow(QMainWindow):

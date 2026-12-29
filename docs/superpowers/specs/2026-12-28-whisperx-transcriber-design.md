@@ -1,4 +1,6 @@
-# WhisperX Transcriber: design
+# Sottovoce: design
+
+The app was called WhisperX Transcriber until 29 December 2026. Its Python package, its program file and its folders keep that name.
 
 Status: approved and built. Changes made while building, and a second speech model added later, are described at the end.
 Date: 2026-12-28
@@ -9,7 +11,7 @@ Items marked **(call)** were not discussed. They are proposals and can be change
 
 Today a Python script in WSL finds media files without subtitles, transcribes them with WhisperX and writes a `.srt` beside each one. A Windows scheduled task starts it at logon. Its folders and languages are written into the code, and it has no window.
 
-WhisperX Transcriber turns this into a Windows program. Folders and languages become profiles that can be edited, and any single file can be transcribed by dropping it on the window.
+Sottovoce turns this into a Windows program. Folders and languages become profiles that can be edited, and any single file can be transcribed by dropping it on the window.
 
 ## Goals
 
@@ -142,7 +144,7 @@ This runs in the background at every start, so the window opens immediately.
 
 ```
 +----------------------------------------------------------------+
-| WhisperX Transcriber        Ready, RTX 5060 Ti      [Pause v]  |
+| Sottovoce                   Ready, RTX 5060 Ti      [Pause v]  |
 | [Queue]  [Profiles]  [Log]  [Settings]                         |
 |                                                                |
 |  +----------------------------------------------------------+  |

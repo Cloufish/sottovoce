@@ -8,6 +8,7 @@ import sys
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
+from . import autostart
 from . import settings as settings_module
 from .controller import Controller
 from .ui.main_window import APP_NAME, MainWindow
@@ -40,6 +41,7 @@ def main() -> int:
         return 0
     server = QLocalServer()
     server.listen(name)
+    autostart.adopt_old_name()
 
     path = settings_module.config_dir() / "settings.json"
     settings, warning = settings_module.load(path)

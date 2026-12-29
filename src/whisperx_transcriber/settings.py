@@ -9,6 +9,8 @@ from pathlib import Path
 from . import models
 from .profiles import Profile
 
+# The app was called WhisperX Transcriber until December 2026. Its folders keep
+# that name, so that nobody loses their settings.
 APP = "whisperx-transcriber"
 
 

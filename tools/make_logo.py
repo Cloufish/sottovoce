@@ -53,7 +53,7 @@ def svg(d: Drawing) -> str:
     rects = "\n".join(f'    <rect x="{a:g}" y="{b:g}" width="{w:g}" height="{h:g}" rx="{min(w, h) / 2:g}"/>'
                       for a, b, w, h in marks)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {right} {right}">\n'
-            f'  <title>WhisperX Transcriber</title>\n  <path fill="{YELLOW}" d="{outline}"/>\n'
+            f'  <title>Sottovoce</title>\n  <path fill="{YELLOW}" d="{outline}"/>\n'
             f'  <g fill="{INK}">\n{rects}\n  </g>\n</svg>\n')
 
 

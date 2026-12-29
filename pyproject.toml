@@ -1,7 +1,7 @@
 [project]
 name = "whisperx-transcriber"
 version = "0.1.0"
-description = "Transcribes watched folders and dropped files with WhisperX in WSL"
+description = "Sottovoce: writes subtitles for the audio and video files in your folders"
 requires-python = ">=3.12"
 dependencies = ["PySide6-Essentials>=6.8"]
 

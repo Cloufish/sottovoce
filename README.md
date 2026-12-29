@@ -2,7 +2,7 @@
 
 <img src="docs/images/logo.svg" width="120" alt="">
 
-# WhisperX Transcriber
+# Sottovoce
 
 **Subtitles for every audiobook, course and film in your folders, made on your own graphics card.**
 
@@ -17,7 +17,9 @@
 
 </div>
 
-WhisperX Transcriber is a Windows app that writes an `.srt` beside each of your audio and video files. Point it at your folders and it keeps up with whatever you add. Or drop a file on its window.
+Sottovoce is a Windows app that writes an `.srt` beside each of your audio and video files. Point it at your folders and it keeps up with whatever you add. Or drop a file on its window.
+
+*Sotto voce* is Italian for "in a whisper". Literally it means "under the voice", which is where subtitles go.
 
 - **Watches folders.** New files are found and transcribed by themselves, on local drives and network shares.
 - **A profile for each language.** French audiobooks in one folder, German films in another: each folder gets the right language.
@@ -66,16 +68,16 @@ You need:
 Then, in PowerShell:
 
 ```powershell
-git clone https://github.com/Cloufish/whisperx-transcriber.git
-cd whisperx-transcriber
+git clone https://github.com/Cloufish/sottovoce.git
+cd sottovoce
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-1. Start **WhisperX Transcriber** from the Start menu.
+1. Start **Sottovoce** from the Start menu.
 2. On the **Profiles** page, add a language and its folders.
 3. If the app says something isn't ready, open **Settings** and click **Set up**. It installs what your profiles need inside WSL, which takes a while the first time.
 
-Keep the `whisperx-transcriber` folder: the app runs from it.
+Keep the `sottovoce` folder: the app runs from it.
 
 **To update,** quit the app from its tray icon, run `git pull`, and run `install.ps1` again.
 
@@ -142,7 +144,9 @@ An `.srt` doesn't say which model made it, but the app keeps a list: **Log**, th
 | The speech models' programs, in WSL | `~/cohere-transcribe` and `~/whisperx-312` |
 | The speech models themselves, in WSL | `~/.cache/huggingface` |
 
-**To uninstall,** turn off "Start when I log on to Windows" in Settings and quit the app from its tray icon. Then delete its Start menu shortcut, the `whisperx-transcriber` folder you cloned, and the places in the table. Other programs may share `~/.cache/huggingface`, so look inside before you delete it.
+The app was called WhisperX Transcriber until December 2026, and its folders keep that name.
+
+**To uninstall,** turn off "Start when I log on to Windows" in Settings and quit the app from its tray icon. Then delete its Start menu shortcut, the `sottovoce` folder you cloned, and the places in the table. Other programs may share `~/.cache/huggingface`, so look inside before you delete it.
 
 ## How it works
 

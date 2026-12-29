@@ -7,7 +7,8 @@ QUIT_DURING_A_SCAN = """
 import getpass, sys, time
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
-from whisperx_transcriber import __main__ as main, controller
+from whisperx_transcriber import __main__ as main, autostart, controller
+autostart.adopt_old_name = lambda: None  # never touch the real logon setting
 getpass.getuser = lambda: "whisperx-transcriber-test"
 controller.scan = lambda profiles: time.sleep(60)
 controller.Controller.check_environment = lambda self: None
