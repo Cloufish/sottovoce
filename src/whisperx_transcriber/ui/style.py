@@ -1,8 +1,9 @@
 """Colours, spacing and the icon. Colours come from the system palette, so
 the window follows Windows' light and dark modes."""
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from pathlib import Path
+
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import QApplication, QLabel
 
 GAP = 12
@@ -46,25 +47,6 @@ def title(text: str) -> QLabel:
     return label
 
 
-def _pixmap(size: int) -> QPixmap:
-    """A screen with two lines of subtitles."""
-    pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(Qt.PenStyle.NoPen)
-    unit = size / 16
-    painter.setBrush(QColor("#1f6fb2"))
-    painter.drawRoundedRect(QRectF(0.5 * unit, 2 * unit, 15 * unit, 12 * unit), 2.6 * unit, 2.6 * unit)
-    painter.setBrush(QColor("white"))
-    for x, y, width in ((3, 7.4, 10), (4.5, 10.2, 7)):
-        painter.drawRoundedRect(QRectF(x * unit, y * unit, width * unit, 1.5 * unit), .7 * unit, .7 * unit)
-    painter.end()
-    return pixmap
-
-
 def icon() -> QIcon:
-    result = QIcon()
-    for size in (16, 20, 24, 32, 48, 64, 256):
-        result.addPixmap(_pixmap(size))
-    return result
+    """tools/make_logo.py draws it."""
+    return QIcon(str(Path(__file__).with_name("icon.ico")))

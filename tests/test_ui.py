@@ -12,6 +12,7 @@ from whisperx_transcriber.profiles import Profile
 from whisperx_transcriber.ui import main_window as main_window_module
 from whisperx_transcriber.ui.main_window import MainWindow
 from whisperx_transcriber.ui.queue_page import replace_question
+from whisperx_transcriber.ui.style import icon
 
 
 @pytest.fixture(autouse=True)
@@ -209,3 +210,9 @@ def test_an_empty_environment_path_goes_back_to_the_usual_one(world, open_window
     assert world.settings.cohere_env_path == "~/mine"
     page.cohere_env_path.setText(" "), page.cohere_env_path.editingFinished.emit()
     assert world.settings.cohere_env_path == page.cohere_env_path.text() == "~/cohere-transcribe"
+
+
+def test_the_icon_has_a_drawing_for_every_size_windows_uses(qapp):
+    sizes = {size.width() for size in icon().availableSizes()}
+    assert {16, 20, 24, 32, 40, 48, 64, 256} <= sizes
+    assert icon().pixmap(256, 256).toImage().pixelColor(20, 128).name() == "#ffc933"

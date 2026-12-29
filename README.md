@@ -1,19 +1,69 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="120" alt="">
+
 # WhisperX Transcriber
 
-A Windows app that writes subtitles for your audio and video files. It watches the folders you choose, and transcribes any file you drop on its window. The `.srt` is saved beside the original file.
+**Subtitles for every audiobook, course and film in your folders, made on your own graphics card.**
 
-The transcription runs in WSL on your own graphics card, with one of two speech models:
+[Install](#install) · [Use](#use) · [Speech models](#speech-models) · [Troubleshooting](#troubleshooting)
 
-- [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) for the 14 languages it knows: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.
-- [WhisperX](https://github.com/m-bain/whisperX) with the large-v3 model for all other languages, or for every language if you prefer it.
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
+  <img src="docs/images/queue-light.png" width="820" alt="The app's window: an area to drop files on, the file being transcribed at 64 percent, and seven files waiting">
+</picture>
+</p>
 
-## What you need
+</div>
 
-- Windows 11 with [WSL](https://learn.microsoft.com/windows/wsl/install) and a Debian-based distribution such as Ubuntu
-- An NVIDIA graphics card. The app has been tested on one with 16 GB of memory.
-- [uv](https://docs.astral.sh/uv/): `winget install astral-sh.uv`
+WhisperX Transcriber is a Windows app that writes an `.srt` beside each of your audio and video files. Point it at your folders and it keeps up with whatever you add. Or drop a file on its window.
+
+- **Watches folders.** New files are found and transcribed by themselves, on local drives and network shares.
+- **A profile for each language.** French audiobooks in one folder, German films in another: each folder gets the right language.
+- **Two speech models.** [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) for the 14 languages it knows, [WhisperX](https://github.com/m-bain/whisperX) for 86 more.
+- **Subtitles you can read.** At most two lines and six seconds, broken where a sentence or a pause ends.
+- **Stays on your computer.** Only the models are downloaded. Your files aren't uploaded anywhere.
+- **Gets out of the way.** It lives in the tray, and pausing it frees the graphics card at once.
+
+## What you get
+
+Three of the 11 subtitles the app made for [a LibriVox recording](https://archive.org/details/aesop_fables_volume_one_librivox) of Aesop's "The Fox and the Grapes", unedited:
+
+```srt
+8
+00:00:28,334 --> 00:00:31,687
+but it was all in vain,
+for they were just out of reach.
+
+9
+00:00:31,934 --> 00:00:36,346
+So he gave up trying and walked away
+with an air of dignity and unconcern,
+
+10
+00:00:36,604 --> 00:00:41,428
+remarking, "I thought those grapes were
+ripe, but I see now they are quite sour."
+```
+
+**How long it takes.** On an RTX 5060 Ti with 16 GB, reading from a network share, over more than 1,200 files with Cohere Transcribe:
+
+| | One hour takes about |
+|---|---|
+| Audiobooks (`.mp3`) | 3 minutes |
+| Videos (`.mkv`), which are far larger to read | 5 minutes |
 
 ## Install
+
+You need:
+
+- Windows 11 with [WSL](https://learn.microsoft.com/windows/wsl/install) and a Debian-based distribution such as Ubuntu
+- An NVIDIA graphics card. The app has been tested with 16 GB of memory; WhisperX used up to about 10 GB of it.
+- [uv](https://docs.astral.sh/uv/): `winget install astral-sh.uv`
+- Disk space in WSL: roughly 10 GB for each speech model with its programs
+
+Then, in PowerShell:
 
 ```powershell
 git clone https://github.com/Cloufish/whisperx-transcriber.git
@@ -21,29 +71,65 @@ cd whisperx-transcriber
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Then start **WhisperX Transcriber** from the Start menu. Keep the folder: the app runs from it.
+1. Start **WhisperX Transcriber** from the Start menu.
+2. On the **Profiles** page, add a language and its folders.
+3. If the app says something isn't ready, open **Settings** and click **Set up**. It installs what your profiles need inside WSL, which takes a while the first time.
 
-At startup the app checks that the speech models your profiles need work in WSL. If something is missing, open **Settings** and click **Set up**. This downloads several gigabytes for each model the first time.
+Keep the `whisperx-transcriber` folder: the app runs from it.
 
-To update, quit the app from its tray icon, run `git pull`, and run `install.ps1` again.
+**To update,** quit the app from its tray icon, run `git pull`, and run `install.ps1` again.
 
 ## Use
 
-**Profiles.** A profile is a language and the folders it applies to, for example "French" with your French audiobooks and films. If one folder is inside another, the inner folder's profile is used. Choose Auto-detect for folders with mixed languages.
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/profiles-dark.png">
+  <img src="docs/images/profiles-light.png" width="820" alt="The Profiles page: a list of profiles, and the name, language and watched folders of the French one">
+</picture>
+</p>
 
-**Speech model.** Choose it in Settings. With the first choice, each profile gets Cohere if it knows the profile's language, and WhisperX if not. An Auto-detect profile then uses Cohere, so keep it to the 14 languages above.
+**Profiles.** A profile is a language and the folders it applies to. If one folder is inside another, the inner folder's profile is used. Choose Auto-detect for folders with mixed languages. In a video with several audio tracks, the track in the profile's language is used.
 
-**Watched folders.** The app looks for new files every 10 minutes. It skips files that already have subtitles (`name.srt` or `name.fr.srt`) and waits until a file hasn't changed for 15 minutes, in case it is still copying.
+**Watched folders.** The app looks for new files every 10 minutes, which you can change in Settings. It skips files that already have subtitles (`name.srt` or `name.fr.srt`).
 
-**Dropped files.** These go ahead of watched files. A file inside a watched folder uses that folder's profile; for anything else, choose the profile below the drop area. If a file already has subtitles, the app asks before replacing them.
+**Dropped files.** Drop files or whole folders on the window. They go ahead of everything else that is waiting. A file inside a watched folder uses that folder's profile; for anything else, choose the profile below the drop area. The app asks before it replaces subtitles.
 
-**Transcribing something again.** Delete the `.srt` of a file in a watched folder, and the app makes a new one at its next look. For any other file, drop it on the window.
+**Transcribing something again.** Delete the `.srt` of a file in a watched folder, and the app makes a new one the next time it looks. For any other file, drop it on the window.
 
-**Subtitles.** They have at most two lines and stay up for at most six seconds. An `.srt` doesn't say which model made it, but the app keeps a list: **Log**, then **Open list of transcribed files**.
+**Pausing.** Pause now, after the current file, after a number of files, or at a set time. "Pause now" also frees the graphics card. If you quit or shut down, the waiting files are picked up again at the next start.
 
-**Pause.** You can pause now, after the current file, after a number of files, or at a set time. "Pause now" also frees the graphics card.
+Closing the window leaves the app running in the tray. To quit, right-click the tray icon. In Settings, you can have it start with Windows.
 
-Closing the window leaves the app running in the tray. To quit, right-click the tray icon.
+<details>
+<summary>File types</summary>
+
+- Audio: `.mp3` `.m4a` `.m4b` `.flac` `.wav` `.ogg` `.opus` `.aac`
+- Video: `.mp4` `.mkv` `.webm` `.avi` `.mov` `.m4v`
+
+</details>
+
+## Speech models
+
+| | Cohere Transcribe 2.0 | WhisperX (large-v3) |
+|---|---|---|
+| Used for | The languages it knows, unless you choose otherwise | All other languages, or every language if you prefer it |
+| Languages | Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese | 100, of which 41 get exact word timing |
+| Auto-detect | Only among those 14 | Among all of them |
+| Known weakness | Now and then leaves a stretch without capitals or punctuation | Slower to start on the first file |
+
+Choose the model in **Settings**. You only need to install the ones your profiles use.
+
+An `.srt` doesn't say which model made it, but the app keeps a list: **Log**, then **Open list of transcribed files**.
+
+## Troubleshooting
+
+**A new file isn't picked up.** The app waits until a file hasn't changed for 15 minutes, in case it is still copying. Drop it on the window to start right away. It also skips folders named `extras`, `trailers`, `featurettes` or `metadata`, and names that start with a dot.
+
+**"PyTorch can't use the GPU".** Update the NVIDIA driver in Windows, run `wsl --shutdown`, and click **Check again** in Settings.
+
+**The folder can't be written to.** The subtitles aren't lost. They are saved in the `rescued` folder listed below, and the **Done** list says where.
+
+**Something else went wrong.** The **Failed** list gives the reason and a **Retry** button. The **Log** page has the details.
 
 ## Where things are kept
 
@@ -53,14 +139,29 @@ Closing the window leaves the app running in the tray. To quit, right-click the 
 | Logs, kept for 30 days | `%LOCALAPPDATA%\whisperx-transcriber\logs` |
 | List of transcribed files, with date and speech model | `%LOCALAPPDATA%\whisperx-transcriber\transcribed.txt` |
 | Subtitles that couldn't be saved beside their file | `%LOCALAPPDATA%\whisperx-transcriber\rescued` |
+| The speech models' programs, in WSL | `~/cohere-transcribe` and `~/whisperx-312` |
+| The speech models themselves, in WSL | `~/.cache/huggingface` |
 
-## Uninstall
+**To uninstall,** turn off "Start when I log on to Windows" in Settings and quit the app from its tray icon. Then delete its Start menu shortcut, the `whisperx-transcriber` folder you cloned, and the places in the table. Other programs may share `~/.cache/huggingface`, so look inside before you delete it.
 
-1. In **Settings**, turn off "Start when I log on to Windows".
-2. Quit the app from its tray icon.
-3. Delete the Start menu shortcut, this folder, and the two folders above.
+## How it works
 
-The speech models stay in WSL: their programs in `~/cohere-transcribe` and `~/whisperx-312`, the models themselves in `~/.cache/huggingface`.
+```mermaid
+flowchart LR
+    folders[Watched folders] --> queue
+    drop[Dropped files] --> queue
+    subgraph windows [Windows]
+        queue[Queue, window and tray icon]
+    end
+    subgraph wsl [WSL]
+        worker[Worker with one speech model]
+    end
+    queue -- one file at a time --> worker
+    worker -- progress --> queue
+    worker --> srt[.srt beside the file]
+```
+
+The app is Python and Qt. It starts a worker inside WSL and talks to it in lines of JSON. Only one speech model is loaded at a time, and it is unloaded after 10 minutes without work. The full design is in [docs/superpowers/specs](docs/superpowers/specs/).
 
 ## Development
 
@@ -69,4 +170,10 @@ uv sync
 uv run pytest
 ```
 
-The tests use a stand-in for the speech models, so they need neither WSL nor a graphics card. The design is in [docs/superpowers/specs](docs/superpowers/specs/).
+The tests use a stand-in for the speech models, so they need neither WSL nor a graphics card.
+
+`uv run python tools/make_logo.py` draws the logo and the app's icon again.
+
+## Thanks
+
+To the people behind [WhisperX](https://github.com/m-bain/whisperX), [Whisper](https://github.com/openai/whisper), [Cohere Transcribe](https://huggingface.co/CohereLabs/cohere-transcribe-2.0), [Silero VAD](https://github.com/snakers4/silero-vad) and [Qt for Python](https://doc.qt.io/qtforpython-6/), which do the hard parts. This is an independent project, not connected with any of them.
