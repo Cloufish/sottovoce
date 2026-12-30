@@ -1,11 +1,9 @@
-"""The panel at the top of the queue: the file being transcribed, and the
-subtitles of the one before it, played like on a film. It is the logo at work:
-a caption of two lines, and sound that turns into words."""
+"""The panel at the top of the queue: the file being transcribed, and the words
+the speech model is writing. It is the logo at work: a caption of two lines,
+and sound that turns into words."""
 
 import math
-import ntpath
 import random
-import re
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath
@@ -14,22 +12,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QProgressBar, Q
 
 from .style import CAPTION_FONT, GAP, animations_on, quiet, theme, title
 
-EMPTY = ["Subtitles show up here", "when a file is done."]
-_TIME = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d{3}) --> (\d+):(\d\d):(\d\d)[,.](\d{3})")
-
-
-def parse(srt: str) -> list[tuple[float, float, list[str]]]:
-    """(start, end, lines) of each subtitle."""
-    cues = []
-    for block in re.split(r"\n\s*\n", srt.replace("\r\n", "\n")):
-        lines = block.strip().split("\n")
-        for i, line in enumerate(lines[:2]):
-            if match := _TIME.match(line):
-                h, m, s, ms, h2, m2, s2, ms2 = map(int, match.groups())
-                if text := [t for t in lines[i + 1:] if t.strip()]:
-                    cues.append((h * 3600 + m * 60 + s + ms / 1000, h2 * 3600 + m2 * 60 + s2 + ms2 / 1000, text))
-                break
-    return cues
+EMPTY = ["Subtitles show up here", "as they are written."]
 
 
 def _outline(corners: list[tuple[float, float, float]]) -> QPainterPath:
@@ -190,8 +173,7 @@ class Screen(QFrame):
         self.cancel = QPushButton("Cancel")
         self.cancel.clicked.connect(self.cancelled)
         self.caption, self.bar = Caption(), SoundBar()
-        self._cues, self._at, self._from, self._playing = [], 0, "", False
-        self._timer = QTimer(self, singleShot=True, timeout=self._next)
+        self._file = ""
 
         head = QGridLayout()
         head.setHorizontalSpacing(GAP)
@@ -222,46 +204,25 @@ class Screen(QFrame):
     def set_running(self, running: bool) -> None:
         self.cancel.setVisible(running)
         self.bar.setEnabled(running)
-        if running != self._playing:
-            self._playing = running
-            self._keep_playing()
         if not running:
             self.stage.setText("")
             self.percent.setText("")
+            self._name_source()
 
-    def play(self, path: str, cues) -> None:
-        """Show a finished file's subtitles, each as long as in the film."""
-        self._cues, self._at, self._from = cues, 0, ntpath.basename(path)
-        self._show_cue()
-        self._keep_playing()
+    def _name_source(self) -> None:
+        """The words stay until there are others, so say which file they are from."""
+        if self.caption.words:
+            self.source.setText(f"From {self._file}")
 
-    def _show_cue(self) -> None:
-        if not self._cues:
-            self.caption.show_lines(EMPTY, False)
-            self.source.setText("")
-            return
-        start, _, lines = self._cues[self._at]
-        self.caption.show_lines(lines, True)
-        minutes, seconds = divmod(int(start), 60)
-        self.source.setText(f"From {self._from}, at {minutes}:{seconds:02}")
+    def begin(self, name: str) -> None:
+        self._name_source()
+        self._file = name
+        self.bar.set_sound(name)
 
-    def _keep_playing(self) -> None:
-        more = self._at + 1 < len(self._cues)
-        if not (more and self._playing and self.isVisible() and animations_on()):
-            self._timer.stop()
-        elif not self._timer.isActive():
-            start, end, _ = self._cues[self._at]
-            self._timer.start(int(1000 * min(6.0, max(1.5, end - start))))
-
-    def _next(self) -> None:
-        self._at += 1
-        self._show_cue()
-        self._keep_playing()
-
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        self._keep_playing()
-
-    def hideEvent(self, event) -> None:
-        super().hideEvent(event)
-        self._timer.stop()
+    def say(self, lines: list[str], at: float | None) -> None:
+        """Show what is being written, and when in the file it is spoken. This
+        isn't decoration, so it also changes with Windows' animations off."""
+        if not self.caption.words or lines != self.caption.lines:
+            self.caption.show_lines(lines, True)
+        minutes, seconds = divmod(int(at or 0), 60)
+        self.source.setText("" if at is None else f"At {minutes}:{seconds:02}")

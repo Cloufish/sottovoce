@@ -3,6 +3,7 @@
 import sys
 
 from .engine import Cancelled, Engine
+from .live import newest
 
 MODEL = "large-v3"
 DEVICE = "cuda"
@@ -14,10 +15,18 @@ class WhisperXEngine(Engine):
     def __init__(self):
         super().__init__()
         self.align_models = {}
+        self._heard = ""
 
     def _load(self) -> None:
         import whisperx
         self.model = whisperx.load_model(MODEL, DEVICE, compute_type=COMPUTE_TYPE)
+        # Its progress callback gets only a percentage. Each result passes
+        # through here just before that, and otherwise unchanged.
+        self.model.postprocess = self._listen_in
+
+    def _listen_in(self, result):
+        self._heard = result["text"] if isinstance(result["text"], str) else ""
+        return result
 
     def _align(self, segments, language, audio, progress):
         import whisperx
@@ -32,8 +41,10 @@ class WhisperXEngine(Engine):
         # WhisperX clears this only when a file finishes. After a failed or
         # cancelled one, an auto-detected file would get its language.
         self.model.tokenizer = None
-        result = self.model.transcribe(audio, batch_size=BATCH_SIZE, language=language,
-                                       progress_callback=progress("Transcribing"))
+        self._heard = ""
+        result = self.model.transcribe(
+            audio, batch_size=BATCH_SIZE, language=language,
+            progress_callback=lambda percent: progress("Transcribing")(percent, lines=newest(self._heard)))
         segments, language = result["segments"], result.get("language") or language
         if not segments:
             return [], language, False

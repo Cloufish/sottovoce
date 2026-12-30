@@ -162,6 +162,20 @@ def test_engine_writes_the_srt(engine, tmp_path):
     assert (tmp_path / "a.srt").read_text(encoding="utf-8").startswith("1\n00:00:00,000")
 
 
+def test_whisperx_tells_what_it_has_heard(engine, tmp_path, monkeypatch):
+    loaded = FakeModel()
+    monkeypatch.setitem(sys.modules, "whisperx", types.SimpleNamespace(load_model=lambda *a, **k: loaded))
+
+    def transcribe(audio, batch_size, language, progress_callback):
+        for percent, text in ((50.0, " Il partit,"), (100.0, " et ne revint pas.")):
+            assert loaded.postprocess({"text": text, "avg_logprob": 0}) == {"text": text, "avg_logprob": 0}
+            progress_callback(percent)
+        return {"segments": [{"start": 0.0, "end": 1.0, "text": "a"}], "language": "fr"}
+    loaded.transcribe, engine.model, seen = transcribe, None, []
+    engine.transcribe(str(tmp_path / "a.mp3"), "fr", False, lambda kind, **f: seen.append((f.get("percent"), f.get("lines"))))
+    assert (50.0, ["Il partit,"]) in seen and (100.0, ["et ne revint pas."]) in seen
+
+
 def test_engine_keeps_existing_subtitles(engine, tmp_path):
     (tmp_path / "a.srt").write_text("mine")
     assert engine.transcribe(str(tmp_path / "a.mp3"), "fr", False, ignore) is None
@@ -225,10 +239,12 @@ def cohere(monkeypatch, audio):
     engine.model, engine.room, engine.batches = object(), 4, []
     monkeypatch.setattr(engine, "_listen", lambda audio, progress: ([], []))
 
-    def transcribe(audio, pieces, language):
+    def transcribe(audio, pieces, language, say):
         if len(pieces) > engine.room:
             raise OutOfMemory
         engine.batches.append(len(pieces))
+        say(3.0, 0, f"Satz{pieces[0][0]:.0f}")
+        say(99.0, len(pieces) - 1, "viel später")
         return [{"text": f"Satz{start:.0f}!", "start": start, "end": end} for start, end in pieces]
 
     monkeypatch.setattr(engine, "_transcribe", transcribe)
@@ -244,6 +260,26 @@ def test_cohere_takes_smaller_batches_when_the_gpu_is_full(cohere, tmp_path):
     cohere.room = 0
     with pytest.raises(OutOfMemory):
         cohere.transcribe(str(tmp_path / "b.mp3"), "de", False, ignore)
+
+
+def test_cohere_tells_what_it_is_writing(cohere, tmp_path):
+    seen = []
+    cohere.transcribe(str(tmp_path / "a.mp3"), "de", False, lambda kind, **f: seen.append(f))
+    heard = [f for f in seen if "lines" in f]
+    assert (heard[0]["lines"], heard[0]["at"]) == (["Satz0"], 3.0)
+    assert (heard[1]["lines"], heard[1]["at"]) == (["viel später"], 29.0)  # never past the piece's end
+    assert (heard[2]["lines"], heard[2]["at"]) == (["Satz20!"], 29.0)
+    percents = [f["percent"] for f in seen if f.get("stage") == "Transcribing"]
+    assert percents == sorted(percents) and percents[-1] == 100
+
+
+def test_cohere_can_be_cancelled_while_it_writes(cohere, tmp_path):
+    def cancel(kind, **fields):
+        if "lines" in fields:
+            raise Cancelled
+    with pytest.raises(Cancelled):
+        cohere.transcribe(str(tmp_path / "a.mp3"), None, False, cancel)
+    assert len(cohere.batches) == 1 and not (tmp_path / "a.srt").exists()
 
 
 def test_cohere_stops_between_batches(cohere, tmp_path):

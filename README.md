@@ -11,7 +11,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
-  <img src="docs/images/queue-light.png" width="820" alt="The app's window: the file being transcribed at 64 percent, subtitles from the file before it in a yellow caption, an area to drop files on, and seven files waiting">
+  <img src="docs/images/queue-light.png" width="820" alt="The app's window: the file being transcribed at 64 percent, the words being written in a yellow caption, an area to drop files on, and seven files waiting">
 </picture>
 </p>
 
@@ -117,7 +117,7 @@ Keep the `sottovoce` folder: the app runs from it.
 
 **Themes.** In Settings, choose Black, Green, Red or Purple. Each has a light and a dark version, and the window uses the one Windows is set to.
 
-**Reading along.** While a file is transcribed, the window plays the subtitles of the file before it, so you can see at a glance whether they are right.
+**Reading along.** The words appear in the window while they are written, so you can see at a glance whether the language is right. With WhisperX, they come a few sentences at a time.
 
 **Pausing.** Pause now, after the current file, after a number of files, or at a set time. "Pause now" also frees the graphics card. If you quit or shut down, the waiting files are picked up again at the next start.
 

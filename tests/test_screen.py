@@ -1,17 +1,9 @@
-import os
-from pathlib import Path
-
 import pytest
 
-from whisperx_transcriber.jobqueue import Job
 from whisperx_transcriber.ui import screen as screen_module
 from whisperx_transcriber.ui import style
 from whisperx_transcriber.ui.main_window import MainWindow
-from whisperx_transcriber.ui.screen import EMPTY, Screen, parse
-from whisperx_transcriber.worker.srt import to_srt
-
-CUES = [{"start": 192.3, "end": 192.4, "text": "Il partit,\net ne revint pas."}, {"start": 200, "end": 201, "text": "Fin"}]
-
+from whisperx_transcriber.ui.screen import EMPTY, Screen
 
 @pytest.fixture
 def screen(qtbot, monkeypatch):
@@ -22,36 +14,46 @@ def screen(qtbot, monkeypatch):
     return made
 
 
-def test_it_reads_what_the_app_writes():
-    assert parse(to_srt(CUES)) == [(192.3, 192.4, ["Il partit,", "et ne revint pas."]), (200, 201, ["Fin"])]
-
-
-@pytest.mark.parametrize("text", ["", "de\n", "1\n00:00:01,000 --> 00:00:02,000\n", "1\nnonsense --> x\nHi\n"])
-def test_a_file_without_subtitles_gives_none(text):
-    assert parse(text) == []
-
-
-def test_subtitles_play_while_a_file_is_running(screen, qtbot):
+def test_it_shows_the_words_and_when_they_are_spoken(screen):
     screen.set_running(True)
-    screen.play(r"D:\a\Chapitre 03.mp3", parse(to_srt(CUES)))
-    assert screen.caption.lines == ["Il partit,", "et ne revint pas."] and screen.caption.words
-    assert screen.source.text() == "From Chapitre 03.mp3, at 3:12"
-    qtbot.waitUntil(lambda: screen.caption.lines == ["Fin"], timeout=4000)
-    assert not screen._timer.isActive()  # the last one stays
+    screen.begin("Chapitre 03.mp3")
+    assert screen.caption.lines == EMPTY and not screen.caption.words and screen.source.text() == ""
+    screen.say(["Il partit,", "et ne"], 192.3)
+    assert screen.caption.lines == ["Il partit,", "et ne"] and screen.caption.words
+    assert screen.source.text() == "At 3:12"
+    screen.say(["et ne revint pas."], None)  # WhisperX doesn't say when
+    assert screen.caption.lines == ["et ne revint pas."] and screen.source.text() == ""
 
 
-def test_nothing_moves_when_idle_hidden_or_without_animations(screen, monkeypatch):
-    cues = parse(to_srt(CUES))
-    screen.play("a.mp3", cues)
-    assert screen.caption.words and not screen._timer.isActive()
+def test_the_last_words_stay_and_say_where_they_are_from(screen):
+    screen.set_running(True)
+    screen.begin("one.mp3")
+    screen.say(["Fin"], 9)
+    screen.begin("two.mp3")
+    assert screen.caption.lines == ["Fin"] and screen.source.text() == "From one.mp3"
+    screen.say(["Fin"], 0)
+    assert screen.source.text() == "At 0:00"
+    screen.set_running(False)
+    assert screen.source.text() == "From two.mp3"
+
+
+def test_the_words_are_live_even_without_animations(screen, monkeypatch):
+    monkeypatch.setattr(screen_module, "animations_on", lambda: False)
+    screen.begin("a.mp3")
+    for at, words in enumerate(("Der", "Der Zauberer", "Der Zauberer.")):
+        screen.say([words], at)
+        assert screen.caption.lines == [words] and screen.source.text() == f"At 0:0{at}"
+
+
+def test_the_sound_moves_only_while_it_can_be_seen(screen, monkeypatch):
     screen.set_running(True)
     screen.bar.setRange(0, 0)
-    assert screen._timer.isActive() and screen.bar._timer.isActive()
+    assert screen.bar._timer.isActive()
     screen.hide()
-    assert not screen._timer.isActive() and not screen.bar._timer.isActive()
+    assert not screen.bar._timer.isActive()
     monkeypatch.setattr(screen_module, "animations_on", lambda: False)
     screen.show()
-    assert not screen._timer.isActive() and not screen.bar._timer.isActive()
+    assert not screen.bar._timer.isActive()
 
 
 def test_every_shape_can_be_drawn(screen):
@@ -64,29 +66,19 @@ def test_every_shape_can_be_drawn(screen):
         screen.grab()
 
 
-def test_the_window_shows_the_latest_subtitles(world, qtbot):
+def test_the_window_shows_what_the_worker_writes(world, qtbot):
     controller = world.controller()
     window = MainWindow(controller)
     qtbot.addWidget(window)
     shown = window.queue_page.screen
-    assert shown.caption.lines == EMPTY and not shown.caption.words
     controller.start()
-    path = world.media("a.mp3")
-    controller.drop([path], "German")
+    seen = []
+    controller.progressed.connect(lambda: seen.append((shown.stage.text(), shown.source.text())))
+    controller.drop([world.media("a.mp3")], "German")
     qtbot.waitUntil(lambda: len(controller.queue.finished("done")) == 1, timeout=8000)
-    job = controller.queue.finished("done")[0]
-    assert os.path.normcase(job.subtitles) == os.path.normcase(str(Path(path).with_suffix(".srt")))
-    Path(job.subtitles).write_text(to_srt(CUES), encoding="utf-8")
-    window.queue_page._played = None
-    window.queue_page.refresh()
-    qtbot.waitUntil(lambda: shown.caption.words, timeout=3000)
-    assert "a.mp3" in shown.source.text()
-
-
-def test_missing_subtitles_are_no_problem(world, qtbot):
-    controller, got = world.controller(), []
-    controller.read_subtitles(Job(1, "a.mp3", "", None, "dropped", subtitles=str(world.tmp / "gone.srt")), got.append)
-    qtbot.waitUntil(lambda: got == [""], timeout=3000)
+    assert ("Transcribing", "At 1:05") in seen and any(stage == "Reading the file…" for stage, _ in seen)
+    assert shown.caption.lines == ["Es war einmal", "a.mp3"] and shown.caption.words
+    assert shown.source.text() == "From a.mp3"
 
 
 def test_what_the_screen_says_when_nothing_runs(world, qtbot):

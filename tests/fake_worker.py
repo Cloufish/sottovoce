@@ -40,7 +40,7 @@ class Engine:
         while "slow" in name:
             report("progress", stage="Transcribing", percent=10.0)
             time.sleep(0.02)
-        report("progress", stage="Transcribing", percent=50.0)
+        report("progress", stage="Transcribing", percent=50.0, lines=["Es war einmal", name], at=65.0)
         write_srt(srt, f"{language}\n")
         return {"subtitles": 3, "seconds": 60.0, "took": 1.0, "language": language or "de", "aligned": True}
 

@@ -213,13 +213,6 @@ class Controller(QObject):
         """Look at dropped paths, then call done(Drop)."""
         self._background(lambda: examine(paths), lambda result, error: result and done(result))
 
-    def read_subtitles(self, job: Job, done) -> None:
-        """Call done(text) with a finished file's .srt, or "" if it is gone."""
-        def read():
-            with open(extended(job.subtitles), encoding="utf-8", errors="replace") as file:
-                return file.read()
-        self._background(read, lambda text, error: done(text or ""))
-
     def drop(self, paths: list[str], profile_name: str, overwrite: bool = False) -> None:
         chosen = next((p for p in self.settings.profiles if p.name == profile_name), None)
         for path in paths:
@@ -358,6 +351,8 @@ class Controller(QObject):
         if kind == "progress":
             if job.stage != "Cancelling":
                 job.stage, job.percent = event["stage"], event["percent"]
+                if event.get("lines"):
+                    job.lines, job.at = event["lines"], event.get("at")
             self.progressed.emit()
             return
         if kind == "loading":
@@ -365,6 +360,9 @@ class Controller(QObject):
             self.progressed.emit()
             return
         if kind == "started":
+            if job.stage != "Cancelling":
+                job.stage = "Reading the file"
+            self.progressed.emit()
             track = event["track"]
             self._write_log(f"Transcribing [{job.language or 'auto'}] with {models.TITLES[job.model]}: {job.path}" + (
                 f" (audio track {track + 1}, {event['track_language']})" if track is not None else ""))
@@ -482,8 +480,6 @@ class Controller(QObject):
                             rescued or ntpath.splitext(job.path)[0] + ".srt")
         except OSError as error:
             self._write_log(f"  {self.record.file} could not be written: {error}")
-        if count:
-            job.subtitles = rescued or ntpath.splitext(job.path)[0] + ".srt"
         self._abandon(job)
         self.queue.finish(job, "done", message)
         if rescued:  # nothing beside the file tells the next scan it is done

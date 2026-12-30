@@ -1,6 +1,7 @@
 """Cohere Transcribe 2.0, which times the words itself."""
 
 from .engine import SAMPLE_RATE, Engine
+from .live import Live, newest
 from .pieces import FRAME, cut
 
 MODEL = "CohereLabs/cohere-transcribe-2.0"
@@ -11,6 +12,7 @@ WARM_UP = 32  # frames each part starts early, so the detector has settled
 
 class CohereEngine(Engine):
     batch_size = BATCH_SIZE
+    pace = 5.0  # tokens written for each second of speech, corrected as it goes
 
     def _load(self) -> None:
         import silero_vad
@@ -47,13 +49,20 @@ class CohereEngine(Engine):
                     progress(100 * i / (WARM_UP + length))
         return speech.reshape(-1)[:count].tolist(), (frames ** 2).mean(1).tolist()
 
-    def _transcribe(self, audio, pieces, language):
+    def _transcribe(self, audio, pieces, language, say):
+        """say(seconds, piece, text) hears what is being written about which
+        piece, and roughly how far into it. All pieces are written at once."""
         import torch
         inputs = self._processor.apply_transcription_request(
             [audio[round(start * SAMPLE_RATE):round(end * SAMPLE_RATE)] for start, end in pieces], language=language,
         ).to(self.model.device, dtype=self.model.dtype)
+        ends = self.model.generation_config.eos_token_id
+        live = Live(lambda tokens: self._processor.tokenizer.decode(tokens, skip_special_tokens=True),
+                    ends if isinstance(ends, list) else [ends],
+                    lambda steps, row, text: say(steps / self.pace, inputs["audio_chunk_index"][row][0], text))
         with torch.inference_mode():
-            out = self.model.generate(**inputs, return_alignment_logits=True)
+            out = self.model.generate(**inputs, return_alignment_logits=True, streamer=live)
+        self.pace = max(1.0, live.steps / max(end - start for start, end in pieces))
         texts = self._processor.decode(out.sequences, skip_special_tokens=True)
         timed = self._processor.align_word_timestamps(
             texts, out.alignment_logits, inputs["attention_mask"], language=language,
@@ -70,8 +79,14 @@ class CohereEngine(Engine):
         segments, done = [], 0
         while done < len(pieces):
             batch = pieces[done:done + self.batch_size]
+
+            def say(seconds, piece, text):
+                share = min(.95, seconds / max(end - start for start, end in batch))
+                start, end = batch[piece]
+                progress("Transcribing")(100 * (done + share * len(batch)) / len(pieces),
+                                         lines=newest(text), at=min(start + seconds, end))
             try:
-                segments += self._transcribe(audio, batch, language)
+                segments += self._transcribe(audio, batch, language, say)
             except torch.cuda.OutOfMemoryError:
                 if self.batch_size == 1:
                     raise
@@ -79,5 +94,5 @@ class CohereEngine(Engine):
                 self._free()
                 continue
             done += len(batch)
-            progress("Transcribing")(100 * done / len(pieces))
+            progress("Transcribing")(100 * done / len(pieces), lines=newest(segments[-1]["text"]), at=batch[-1][1])
         return segments, language, bool(segments)

@@ -25,7 +25,8 @@ class Job:
     message: str = ""
     attempts: int = 0
     model: str = ""  # what transcribes it, once it runs
-    subtitles: str = ""  # the .srt it was saved as
+    lines: list[str] = field(default_factory=list)  # the newest words, while it runs
+    at: float | None = None  # when in the file they are spoken, in seconds
     mtime: float = 0.0  # when a scan last saw it; 0 for dropped files
     rank: int = field(default=_WATCHED, repr=False)
 
@@ -90,6 +91,7 @@ class JobQueue:
         job = self.waiting()[0]
         self._waiting.remove(job)
         job.status, job.stage, job.percent, job.message = "running", "", 0.0, ""
+        job.lines, job.at = [], None
         self.running = job
         return job
 

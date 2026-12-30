@@ -161,9 +161,9 @@ This runs in the background at every start, so the window opens immediately.
 +----------------------------------------------------------------+
 ```
 
-- **Queue:** as above, but redesigned on 2026-12-30. The running file has a panel of its own, with a caption shaped like the logo. It plays the subtitles of the file that finished last, read from its `.srt`, so the worker isn't involved. The progress bar is sound that turns into words. The drop area is below the panel, then one list with Waiting, Done and Failed.
+- **Queue:** as above, but redesigned on 2026-12-30. The running file has a panel of its own, with a caption shaped like the logo. It shows the newest two lines while the model writes them, like live subtitles on television. The worker sends them along with the progress, up to eight times a second; with WhisperX, once for each piece. (At first it played the `.srt` of the file that finished last, which felt slow: a chapter takes seconds.) The progress bar is sound that turns into words. The drop area is below the panel, then one list with Waiting, Done and Failed.
 - **Themes** (2026-12-30): Black, Green, Red and Purple, chosen in Settings and used at once. Black is the default, and the logo's bars are black too. Each has a light and a dark version, and Windows decides which one is used. Ruled out: a single look, because there is nothing to choose, and a free choice of colour, because some would make text unreadable.
-- **Look:** the logo's yellow is the same in every theme. Yellow is only for transcribed words and for a page's main action. Captions and headings are set in Trebuchet MS. With high contrast on, the colours are the ones chosen in Windows; with animation effects off, nothing moves by itself.
+- **Look:** the logo's yellow is the same in every theme. Yellow is only for transcribed words and for a page's main action. Captions and headings are set in Trebuchet MS. With high contrast on, the colours are the ones chosen in Windows; with animation effects off, the sound bars stand still, but the words stay live.
 - **Profiles:** list on the left; name, language and folders on the right.
 - **Log:** today's log, with a button that opens the log folder.
 - **Settings:** start at logon, scan interval, idle unload time, WSL distribution, environment path, and the environment check.

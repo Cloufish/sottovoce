@@ -72,7 +72,8 @@ class Engine:
     def _recognise(self, audio, language, progress):
         """(segments as cues.build takes them, the language if known, whether
         the words were timed). progress(stage) gives a function that takes a
-        percentage, and may raise Cancelled."""
+        percentage, and may raise Cancelled. While there is text, it also takes
+        lines, the newest two, and at, the second they were spoken."""
         raise NotImplementedError
 
     def _free(self) -> None:
@@ -98,7 +99,7 @@ class Engine:
         report("started", track=track, track_language=track_language)
 
         def progress(stage):
-            return lambda percent: report("progress", stage=stage, percent=round(float(percent), 1))
+            return lambda percent, **heard: report("progress", stage=stage, percent=round(float(percent), 1), **heard)
 
         try:
             audio = load_audio(path, track)

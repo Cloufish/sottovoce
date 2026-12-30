@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QHBoxL
                                QMessageBox, QPushButton, QStyle, QStyledItemDelegate, QTabBar, QVBoxLayout, QWidget)
 
 from ..scanner import MEDIA_EXTENSIONS
-from .screen import Screen, parse
+from .screen import Screen
 from .style import GAP, HintTable, flag, quiet, theme
 
 AUTO = "Auto-detect"
@@ -122,7 +122,6 @@ class QueuePage(QWidget):
 
         self.screen = Screen()
         self.screen.cancelled.connect(self._cancel_running)
-        self._played = None  # the finished file whose subtitles are on the screen
 
         self.drop_button = QPushButton(DROP)
         self.drop_button.setObjectName("drop")
@@ -223,18 +222,6 @@ class QueuePage(QWidget):
         self.table.set_hint(EMPTY[self.model.kind])
         self.retry_all.setVisible(self.tabs.currentIndex() == 2 and len(failed) > 1)
         self._show_running()
-        self._play_latest()
-
-    def _play_latest(self) -> None:
-        job = next((j for j in self._controller.queue.finished("done") if j.subtitles), None)
-        if job is None or job is self._played:
-            return
-        self._played = job
-
-        def read(text):
-            if job is self._played and (cues := parse(text)):
-                self.screen.play(job.path, cues)
-        self._controller.read_subtitles(job, read)
 
     def _show_running(self) -> None:
         job, screen = self._controller.queue.running, self.screen
@@ -249,7 +236,7 @@ class QueuePage(QWidget):
         if job.path != screen.name.toolTip():
             screen.name.setText(name)
             screen.name.setToolTip(job.path)
-            screen.bar.set_sound(name)
+            screen.begin(name)
         screen.detail.setText(f"{ntpath.basename(ntpath.dirname(job.path))}, {job.profile or AUTO}")
         measured = job.stage in ("Transcribing", "Finding speech", "Aligning", "Copying", "Saving")
         screen.stage.setText(STAGES.get(job.stage, job.stage or "Starting") + ("" if measured else "…"))
@@ -257,6 +244,8 @@ class QueuePage(QWidget):
         screen.bar.setRange(0, 100 if measured else 0)  # 0 to 0 = busy, no percentage
         screen.bar.setValue(int(job.percent))
         screen.cancel.setEnabled(job.stage != "Cancelling")
+        if job.lines:
+            screen.say(job.lines, job.at)
 
     def _idle_text(self) -> tuple[str, str]:
         waiting = len(self._controller.queue.waiting())
