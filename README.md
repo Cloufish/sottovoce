@@ -6,7 +6,7 @@
 
 **Subtitles for every audiobook, course and film in your folders, made on your own graphics card.**
 
-[Hardware](#hardware-requirements) · [Install](#install) · [Use](#use) · [Speech models](#speech-models) · [Troubleshooting](#troubleshooting)
+[Hardware](#hardware-requirements) · [Install](#install) · [Use](#use) · [Speech models](#speech-models) · [Troubleshooting](#troubleshooting) · [Documentation](docs/README.md)
 
 <p>
 <picture>
@@ -102,6 +102,8 @@ Keep the `sottovoce` folder: the app runs from it.
 
 ## Use
 
+This is the short version. The [documentation](docs/README.md) describes every feature and setting, with screenshots.
+
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/profiles-dark.png">
@@ -121,7 +123,7 @@ Keep the `sottovoce` folder: the app runs from it.
 
 **Reading along.** The words appear in the window while they are written, so you can see at a glance whether the language is right. With WhisperX, they come a few sentences at a time.
 
-**Pausing.** Pause now, after the current file, after a number of files, or at a set time. "Pause now" also frees the graphics card. If you quit or shut down, the waiting files are picked up again at the next start.
+**Pausing.** Pause now, after the current file, after a number of files, or at a set time. "Pause now" also frees the graphics card. If you quit or shut down, the waiting files in watched folders are picked up again at the next start. Files you dropped from elsewhere have to be dropped again.
 
 Closing the window leaves the app running in the tray. To quit, right-click the tray icon. In Settings, you can have it start with Windows.
 
