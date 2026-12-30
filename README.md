@@ -10,10 +10,12 @@
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
-  <img src="docs/images/queue-light.png" width="820" alt="The app's window: the file being transcribed at 64 percent, the words being written in a yellow caption, an area to drop files on, and seven files waiting">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/transcribing-dark.gif">
+  <img src="docs/images/transcribing-light.gif" width="820" alt="The app transcribing three audiobook files one after another. The words appear in a yellow caption while they are written, and a progress bar turns from sound into words.">
 </picture>
 </p>
+
+<sub>Three of Aesop's fables from <a href="https://archive.org/details/aesop_fables_volume_one_librivox">LibriVox</a>, in real time on an RTX 5060 Ti</sub>
 
 </div>
 
