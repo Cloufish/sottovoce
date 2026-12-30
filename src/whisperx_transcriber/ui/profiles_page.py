@@ -2,13 +2,38 @@
 
 import ntpath
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QListWidget,
-                               QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLineEdit, QListWidgetItem,
+                               QMessageBox, QPushButton, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from .. import languages, models
 from ..profiles import Profile, owner_of_folder
-from .style import GAP, quiet
+from .style import GAP, HintList, form, quiet, theme, title
+
+ABOUT = Qt.ItemDataRole.UserRole
+
+
+class ProfileDelegate(QStyledItemDelegate):
+    """A profile's name, and below it what it does."""
+
+    def sizeHint(self, option, index) -> QSize:
+        return QSize(0, 2 * option.fontMetrics.height() + 20)
+
+    def paint(self, painter, option, index) -> None:
+        height, about = option.fontMetrics.height(), index.data(ABOUT) or ""
+        name = index.data()
+        self.initStyleOption(option, index)
+        option.text = ""
+        option.widget.style().drawControl(option.widget.style().ControlElement.CE_ItemViewItem, option, painter,
+                                          option.widget)
+        left, top, room = option.rect.left() + 10, option.rect.top() + 9, option.rect.width() - 20
+        painter.save()
+        for text, colour, down in ((name, theme().text, 0), (about, theme().quiet, height + 2)):
+            painter.setPen(QColor(colour))
+            painter.drawText(QPoint(left, top + down + option.fontMetrics.ascent()),
+                             option.fontMetrics.elidedText(text, Qt.TextElideMode.ElideRight, room))
+        painter.restore()
 
 
 class ProfilesPage(QWidget):
@@ -17,7 +42,9 @@ class ProfilesPage(QWidget):
     def __init__(self, controller):
         super().__init__()
         self._controller = controller
-        self.list = QListWidget()
+        self.list = HintList()
+        self.list.setItemDelegate(ProfileDelegate(self.list))
+        self.list.set_hint("No profiles yet. Add one for each language.")
         self.list.setAccessibleName("Profiles")
         self.list.currentRowChanged.connect(self._show)
         self.name = QLineEdit()
@@ -29,11 +56,12 @@ class ProfilesPage(QWidget):
             self.language.addItem(name if exact else f"{name} (less exact timing)", code)
         self.language.activated.connect(self._set_language)
         self.used = quiet(wrap=False)
-        self.folders = QListWidget()
+        self.folders = HintList()
+        self.folders.set_hint("No folders yet. You can still choose this profile for files you drop.")
         self.folders.setAccessibleName("Watched folders")
         self.folders.currentRowChanged.connect(lambda row: self._remove_folder.setEnabled(row >= 0))
 
-        add, self._remove = QPushButton("New profile"), QPushButton("Delete")
+        add, self._remove = QPushButton("New profile"), QPushButton("Delete profile")
         add.clicked.connect(self.add_profile)
         self._remove.clicked.connect(self._delete)
         left = QVBoxLayout()
@@ -53,23 +81,20 @@ class ProfilesPage(QWidget):
         folder_buttons.addStretch(1)
         self._form = QWidget()
         right = QVBoxLayout(self._form)
-        right.setContentsMargins(GAP, 0, 0, 0)
-        form = QFormLayout()
-        form.setSpacing(GAP)
-        form.addRow("&Name", self.name)
-        form.addRow("&Language", self.language)
-        form.addRow("", self.used)
-        right.addLayout(form)
-        right.addSpacing(GAP)
-        right.addWidget(quiet("Watched folders. New files here and in subfolders are transcribed in this "
+        right.setContentsMargins(2 * GAP, 0, 0, 0)
+        right.addLayout(form(("&Name", self.name), ("&Language", self.language), ("", self.used)))
+        right.addSpacing(2 * GAP)
+        right.addWidget(title("Watched folders"))
+        right.addWidget(quiet("New files here and in subfolders are transcribed in this "
                               "language. If another profile has a folder inside one of these, that folder "
                               "follows the other profile."))
         right.addWidget(self.folders, 1)
         right.addLayout(folder_buttons)
 
         layout = QHBoxLayout(self)
-        layout.addLayout(left, 1)
-        layout.addWidget(self._form, 3)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(left, 2)
+        layout.addWidget(self._form, 5)
         controller.scanned.connect(self._show_folders)
         controller.environment_changed.connect(self._show_model)
         self.reload()
@@ -86,9 +111,18 @@ class ProfilesPage(QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         self.list.addItems([p.name for p in self._profiles])
+        self._describe()
         self.list.setCurrentRow(min(row, len(self._profiles) - 1))
         self.list.blockSignals(False)
         self._show()
+
+    def _describe(self) -> None:
+        """The line below each profile's name."""
+        for row, profile in enumerate(self._profiles):
+            count = len(profile.folders)
+            language = languages.name(profile.language) if profile.language else "Auto-detect"
+            folders = f"{count} folder{'' if count == 1 else 's'}" if count else "no folders"
+            self.list.item(row).setData(ABOUT, f"{language}, {folders}")
 
     def _show(self) -> None:
         profile = self._current()
@@ -124,6 +158,7 @@ class ProfilesPage(QWidget):
         self.folders.setCurrentRow(min(row, self.folders.count() - 1))
 
     def _save(self) -> None:
+        self._describe()
         self._controller.save_settings()
         self.changed.emit()
 

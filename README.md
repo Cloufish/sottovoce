@@ -11,7 +11,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
-  <img src="docs/images/queue-light.png" width="820" alt="The app's window: an area to drop files on, the file being transcribed at 64 percent, and seven files waiting">
+  <img src="docs/images/queue-light.png" width="820" alt="The app's window: the file being transcribed at 64 percent, subtitles from the file before it in a yellow caption, an area to drop files on, and seven files waiting">
 </picture>
 </p>
 
@@ -111,9 +111,11 @@ Keep the `sottovoce` folder: the app runs from it.
 
 **Watched folders.** The app looks for new files every 10 minutes, which you can change in Settings. It skips files that already have subtitles (`name.srt` or `name.fr.srt`).
 
-**Dropped files.** Drop files or whole folders on the window. They go ahead of everything else that is waiting. A file inside a watched folder uses that folder's profile; for anything else, choose the profile below the drop area. The app asks before it replaces subtitles.
+**Dropped files.** Drop files or whole folders on the window. They go ahead of everything else that is waiting. A file inside a watched folder uses that folder's profile; for anything else, choose the profile beside the drop area. The app asks before it replaces subtitles.
 
 **Transcribing something again.** Delete the `.srt` of a file in a watched folder, and the app makes a new one the next time it looks. For any other file, drop it on the window.
+
+**Reading along.** While a file is transcribed, the window plays the subtitles of the file before it, so you can see at a glance whether they are right.
 
 **Pausing.** Pause now, after the current file, after a number of files, or at a set time. "Pause now" also frees the graphics card. If you quit or shut down, the waiting files are picked up again at the next start.
 

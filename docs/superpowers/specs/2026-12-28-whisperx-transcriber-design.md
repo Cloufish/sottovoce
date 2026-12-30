@@ -95,7 +95,7 @@ These rules come from the current script and stay the same:
 
 ## Dropped files
 
-The Queue screen has a large "Drag file here" button. Clicking it opens a file picker.
+The Queue screen has a "Drop files or folders here" button. Clicking it opens a file picker.
 
 - Several files, or a folder, can be dropped at once. **(call)**
 - A file inside a watched folder uses that folder's profile. Anything else uses the profile selected beside the button.
@@ -161,7 +161,8 @@ This runs in the background at every start, so the window opens immediately.
 +----------------------------------------------------------------+
 ```
 
-- **Queue:** as above.
+- **Queue:** as above, but redesigned on 2026-12-30. The running file has a panel of its own, with a caption shaped like the logo. It plays the subtitles of the file that finished last, read from its `.srt`, so the worker isn't involved. The progress bar is sound that turns into words. The drop area is below the panel, then one list with Waiting, Done and Failed.
+- **Look:** the logo's yellow and ink, in light and dark. Yellow is only for transcribed words and for a page's main action. Captions and headings are set in Trebuchet MS. With high contrast on, the colours are the ones chosen in Windows; with animation effects off, nothing moves by itself.
 - **Profiles:** list on the left; name, language and folders on the right.
 - **Log:** today's log, with a button that opens the log folder.
 - **Settings:** start at logon, scan interval, idle unload time, WSL distribution, environment path, and the environment check.

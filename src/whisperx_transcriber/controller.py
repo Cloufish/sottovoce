@@ -213,6 +213,13 @@ class Controller(QObject):
         """Look at dropped paths, then call done(Drop)."""
         self._background(lambda: examine(paths), lambda result, error: result and done(result))
 
+    def read_subtitles(self, job: Job, done) -> None:
+        """Call done(text) with a finished file's .srt, or "" if it is gone."""
+        def read():
+            with open(extended(job.subtitles), encoding="utf-8", errors="replace") as file:
+                return file.read()
+        self._background(read, lambda text, error: done(text or ""))
+
     def drop(self, paths: list[str], profile_name: str, overwrite: bool = False) -> None:
         chosen = next((p for p in self.settings.profiles if p.name == profile_name), None)
         for path in paths:
@@ -475,6 +482,8 @@ class Controller(QObject):
                             rescued or ntpath.splitext(job.path)[0] + ".srt")
         except OSError as error:
             self._write_log(f"  {self.record.file} could not be written: {error}")
+        if count:
+            job.subtitles = rescued or ntpath.splitext(job.path)[0] + ".srt"
         self._abandon(job)
         self.queue.finish(job, "done", message)
         if rescued:  # nothing beside the file tells the next scan it is done

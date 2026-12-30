@@ -25,6 +25,7 @@ class Job:
     message: str = ""
     attempts: int = 0
     model: str = ""  # what transcribes it, once it runs
+    subtitles: str = ""  # the .srt it was saved as
     mtime: float = 0.0  # when a scan last saw it; 0 for dropped files
     rank: int = field(default=_WATCHED, repr=False)
 

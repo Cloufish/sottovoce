@@ -26,6 +26,7 @@ class LogPage(QWidget):
         row.addWidget(made)
         row.addWidget(button)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._text, 1)
         layout.addLayout(row)
         controller.logged.connect(self._text.appendPlainText)

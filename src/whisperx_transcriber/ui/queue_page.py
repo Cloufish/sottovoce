@@ -1,17 +1,23 @@
-"""The main page: drop area, running file, and lists of the others."""
+"""The main page: the running file, a place to drop files, and lists of the others."""
 
 import ntpath
 import subprocess
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-                               QHeaderView, QLabel, QMessageBox, QProgressBar, QPushButton, QTabBar, QTableView,
-                               QVBoxLayout, QWidget)
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+                               QMessageBox, QPushButton, QStyle, QStyledItemDelegate, QTabBar, QVBoxLayout, QWidget)
 
 from ..scanner import MEDIA_EXTENSIONS
-from .style import GAP, quiet
+from .screen import Screen, parse
+from .style import GAP, HintTable, flag, quiet, theme
 
 AUTO = "Auto-detect"
+DROP, RELEASE = "Drop files or folders here, or click to choose", "Drop to transcribe"
+STAGES = {"Aligning": "Timing the words"}
+EMPTY = {"waiting": "Nothing is waiting. New files in watched folders are added by themselves.",
+         "done": "Files you transcribe are listed here until you quit.",
+         "failed": "Nothing has failed. Files that fail or that you cancel are listed here, with a way to retry."}
 
 
 def show_in_explorer(path: str) -> None:
@@ -75,10 +81,35 @@ class JobModel(QAbstractTableModel):
             return self.ACTIONS[self.kind]
         if role == Qt.ItemDataRole.ToolTipRole:
             return job.message if column == 2 and job.message else job.path
-        if role == Qt.ItemDataRole.ForegroundRole and column == 3:
-            return QApplication.palette().link()
         if role == Qt.ItemDataRole.TextAlignmentRole and column == 3:
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+
+class ActionDelegate(QStyledItemDelegate):
+    """The last column: quiet until the pointer is on it."""
+
+    def initStyleOption(self, option, index) -> None:
+        super().initStyleOption(option, index)
+        over = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        option.font.setUnderline(over)
+        for role in (option.palette.ColorRole.Text, option.palette.ColorRole.HighlightedText):
+            option.palette.setColor(role, QColor(theme().text if over else theme().quiet))
+
+
+class ResultDelegate(QStyledItemDelegate):
+    """Text that reads from the start, unlike a file name."""
+
+    def initStyleOption(self, option, index) -> None:
+        super().initStyleOption(option, index)
+        option.textElideMode = Qt.TextElideMode.ElideRight
+
+
+class FileTable(HintTable):
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        width = self.viewport().width()
+        self.setColumnWidth(0, int(width * .32))
+        self.setColumnWidth(1, int(width * .22))
 
 
 class QueuePage(QWidget):
@@ -89,43 +120,39 @@ class QueuePage(QWidget):
         self._controller = controller
         self.setAcceptDrops(True)
 
-        self.drop_button = QPushButton("Drag file here\nor click to choose")
+        self.screen = Screen()
+        self.screen.cancelled.connect(self._cancel_running)
+        self._played = None  # the finished file whose subtitles are on the screen
+
+        self.drop_button = QPushButton(DROP)
         self.drop_button.setObjectName("drop")
-        self.drop_button.setMinimumHeight(130)
+        self.drop_button.setMinimumHeight(64)
         self.drop_button.clicked.connect(self._choose)
         self.profile_box = QComboBox()
-        self.profile_box.setMinimumWidth(180)
+        self.profile_box.setMinimumWidth(230)
         self.profile_box.activated.connect(lambda: self.profile_chosen.emit(self.profile_box.currentText()))
         self.notice = quiet()
         self.notice.hide()
 
-        profile_row = QHBoxLayout()
-        label = QLabel("&Profile for dropped files:")
+        label = QLabel("&Profile for dropped files")
         label.setBuddy(self.profile_box)
-        profile_row.addWidget(label)
-        profile_row.addWidget(self.profile_box)
-        profile_row.addWidget(quiet("Files inside a watched folder use that folder's profile."), 1)
-
-        self.now_name, self.now_detail = QLabel(), quiet()
-        self.now_name.setTextFormat(Qt.TextFormat.PlainText)
-        self.now_detail.setTextFormat(Qt.TextFormat.PlainText)
-        self.now_bar = QProgressBar()
-        self.now_bar.setTextVisible(False)
-        self.now_cancel = QPushButton("Cancel")
-        self.now_cancel.clicked.connect(self._cancel_running)
-        card = QFrame()
-        card.setObjectName("card")
-        inner = QGridLayout(card)
-        inner.setContentsMargins(GAP, GAP, GAP, GAP)
-        inner.addWidget(self.now_name, 0, 0)
-        inner.addWidget(self.now_detail, 1, 0)
-        inner.addWidget(self.now_bar, 2, 0)
-        inner.addWidget(self.now_cancel, 0, 1, 3, 1, Qt.AlignmentFlag.AlignVCenter)
-        inner.setColumnStretch(0, 1)
+        why = "Files inside a watched folder use that folder's profile."
+        label.setToolTip(why)
+        self.profile_box.setToolTip(why)
+        profile = QVBoxLayout()
+        profile.setSpacing(4)
+        profile.addWidget(label)
+        profile.addWidget(self.profile_box)
+        drop_row = QHBoxLayout()
+        drop_row.setSpacing(2 * GAP)
+        drop_row.addWidget(self.drop_button, 1)
+        drop_row.addLayout(profile)
 
         self.tabs = QTabBar()
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
+        self.tabs.setAccessibleName("Which files to list")
+        self.tabs.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         for name in ("Waiting", "Done", "Failed"):
             self.tabs.addTab(name)
         self.tabs.currentChanged.connect(self.refresh)
@@ -136,9 +163,13 @@ class QueuePage(QWidget):
         tab_row.addWidget(self.retry_all)
 
         self.model = JobModel()
-        self.table = QTableView()
+        self.table = FileTable()
         self.table.setModel(self.model)
         self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(self.fontMetrics().height() + 16)
+        self.table.setItemDelegateForColumn(2, ResultDelegate(self.table))
+        self.table.setItemDelegateForColumn(3, ActionDelegate(self.table))
+        self.table.setMouseTracking(True)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -148,20 +179,24 @@ class QueuePage(QWidget):
         header = self.table.horizontalHeader()
         header.setHighlightSections(False)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        for column in range(3):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
+        for column in (0, 1, 3):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.table.setColumnWidth(3, self.fontMetrics().horizontalAdvance("Open folder") + 4 * GAP)
+        self.table.entered.connect(lambda index: self.table.viewport().setCursor(
+            Qt.CursorShape.PointingHandCursor if index.column() == 3 else Qt.CursorShape.ArrowCursor))
         # A click on the last column acts; so does Enter or a double click on the row.
         self.table.clicked.connect(lambda index: self._act(index) if index.column() == 3 else None)
         self.table.activated.connect(lambda index: self._act(index) if index.column() != 3 else None)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(GAP)
-        layout.addWidget(self.drop_button)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.screen)
+        layout.addSpacing(4)
+        layout.addLayout(drop_row)
         layout.addWidget(self.notice)
-        layout.addLayout(profile_row)
-        layout.addWidget(card)
+        layout.addSpacing(4)
         layout.addLayout(tab_row)
         layout.addWidget(self.table, 1)
 
@@ -183,29 +218,57 @@ class QueuePage(QWidget):
         failed = sorted(queue.finished("failed") + queue.finished("cancelled"), key=lambda j: -j.id)
         lists = [("waiting", queue.waiting()), ("done", queue.finished("done")), ("failed", failed)]
         for i, (name, (_, jobs)) in enumerate(zip(("Waiting", "Done", "Failed"), lists)):
-            self.tabs.setTabText(i, f"{name} ({len(jobs)})")
+            self.tabs.setTabText(i, f"{name} ({len(jobs):,})")
         self.model.show(*lists[self.tabs.currentIndex()])
+        self.table.set_hint(EMPTY[self.model.kind])
         self.retry_all.setVisible(self.tabs.currentIndex() == 2 and len(failed) > 1)
         self._show_running()
+        self._play_latest()
+
+    def _play_latest(self) -> None:
+        job = next((j for j in self._controller.queue.finished("done") if j.subtitles), None)
+        if job is None or job is self._played:
+            return
+        self._played = job
+
+        def read(text):
+            if job is self._played and (cues := parse(text)):
+                self.screen.play(job.path, cues)
+        self._controller.read_subtitles(job, read)
 
     def _show_running(self) -> None:
-        job = self._controller.queue.running
-        self.now_cancel.setVisible(job is not None)
-        self.now_bar.setVisible(job is not None)
+        job, screen = self._controller.queue.running, self.screen
+        screen.set_running(job is not None)
         if job is None:
-            self.now_name.setText("Nothing is being transcribed")
-            waiting = bool(self._controller.queue.waiting())
-            self.now_detail.setText(self._controller.status()[1] if waiting else
-                                    "New files in watched folders start by themselves.")
+            heading, detail = self._idle_text()
+            screen.name.setText(heading)
+            screen.name.setToolTip("")
+            screen.detail.setText(detail)
             return
-        self.now_name.setText(ntpath.basename(job.path))
-        self.now_name.setToolTip(job.path)
-        measured = job.stage in ("Transcribing", "Aligning", "Copying", "Saving")
-        self.now_detail.setText(f"{job.profile or AUTO} · {job.stage or 'Starting'}"
-                                + (f" · {job.percent:.0f}%" if measured else "…"))
-        self.now_bar.setRange(0, 100 if measured else 0)  # 0 to 0 = busy, no percentage
-        self.now_bar.setValue(int(job.percent))
-        self.now_cancel.setEnabled(job.stage != "Cancelling")
+        name = ntpath.basename(job.path)
+        if job.path != screen.name.toolTip():
+            screen.name.setText(name)
+            screen.name.setToolTip(job.path)
+            screen.bar.set_sound(name)
+        screen.detail.setText(f"{ntpath.basename(ntpath.dirname(job.path))}, {job.profile or AUTO}")
+        measured = job.stage in ("Transcribing", "Finding speech", "Aligning", "Copying", "Saving")
+        screen.stage.setText(STAGES.get(job.stage, job.stage or "Starting") + ("" if measured else "…"))
+        screen.percent.setText(f"{job.percent:.0f}%" if measured else "")
+        screen.bar.setRange(0, 100 if measured else 0)  # 0 to 0 = busy, no percentage
+        screen.bar.setValue(int(job.percent))
+        screen.cancel.setEnabled(job.stage != "Cancelling")
+
+    def _idle_text(self) -> tuple[str, str]:
+        waiting = len(self._controller.queue.waiting())
+        state, text = self._controller.status()
+        files = "1 file is" if waiting == 1 else f"{waiting:,} files are"
+        if state == "paused":
+            return "Paused", f"{files} waiting." if waiting else "New files wait until you resume."
+        if waiting:
+            return "Nothing is being transcribed", text
+        if not any(p.folders for p in self._controller.settings.profiles):
+            return "Nothing to transcribe", "Drop a file below, or add a folder to watch on the Profiles page."
+        return "Nothing to transcribe", "New files in watched folders start by themselves."
 
     # --- acting ----------------------------------------------------------
 
@@ -234,9 +297,8 @@ class QueuePage(QWidget):
             self.take(paths)
 
     def _highlight(self, on: bool) -> None:
-        self.drop_button.setProperty("over", on)
-        self.drop_button.style().unpolish(self.drop_button)
-        self.drop_button.style().polish(self.drop_button)
+        self.drop_button.setText(RELEASE if on else DROP)
+        flag(self.drop_button, "over", on)
 
     def dragEnterEvent(self, event) -> None:
         if event.mimeData().hasUrls():

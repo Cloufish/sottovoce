@@ -3,10 +3,10 @@
 import copy
 from datetime import datetime, timedelta
 
-from PySide6.QtCore import QEvent, Qt, QTime
+from PySide6.QtCore import QEvent, Qt, QTime, QTimer
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QInputDialog, QLabel,
-                               QMainWindow, QMenu, QMessageBox, QPushButton, QSystemTrayIcon, QTabWidget, QTimeEdit,
-                               QVBoxLayout, QWidget)
+                               QMainWindow, QMenu, QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon, QTabBar,
+                               QTimeEdit, QVBoxLayout, QWidget)
 
 from .. import autostart, background, legacy
 from ..profiles import Profile, owner_of_folder
@@ -14,7 +14,7 @@ from .log_page import LogPage
 from .profiles_page import ProfilesPage
 from .queue_page import QueuePage
 from .settings_page import SettingsPage
-from .style import GAP, STATUS_COLOURS, icon, quiet, stylesheet, title
+from .style import GAP, apply, flag, icon, mode, primary, theme
 
 APP_NAME = "Sottovoce"
 
@@ -24,14 +24,14 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._controller, self._warning = controller, warning
         self._quitting = self._switching = self._asked = False
+        self._mode = mode()
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(icon())
-        self.resize(900, 720)
+        self.resize(940, 780)
+        self.setMinimumSize(700, 600)
 
         self._dot, self._status = QLabel("●"), QLabel()
         self._status.setTextFormat(Qt.TextFormat.PlainText)
-        self._gpu = quiet()
-        self._gpu.setWordWrap(False)
         self.pause_button = QPushButton("Pause")
         self.pause_menu = QMenu(self)
         self._now = self.pause_menu.addAction("Pause now", controller.pause_now)
@@ -42,18 +42,23 @@ class MainWindow(QMainWindow):
         self.resume_button = QPushButton("Resume")
         self.resume_button.clicked.connect(controller.resume)
         header = QHBoxLayout()
-        header.addWidget(title(APP_NAME))
-        header.addSpacing(GAP)
+        self.nav = QTabBar(objectName="nav")
+        self.nav.setDrawBase(False)
+        self.nav.setExpanding(False)
+        self.nav.setUsesScrollButtons(False)  # keep room for every page's name
+        self.nav.setAccessibleName("Pages")
+        self.nav.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click needs no focus mark
+        header.addWidget(self.nav, 1)
+        header.setSpacing(7)
         header.addWidget(self._dot)
         header.addWidget(self._status)
-        header.addWidget(self._gpu)
-        header.addStretch(1)
+        header.addSpacing(GAP)
         header.addWidget(self.resume_button)
         header.addWidget(self.pause_button)
 
         self.banner = QFrame()
         self.banner.setObjectName("banner")
-        self._banner_text, self.banner_button = QLabel(wordWrap=True), QPushButton()
+        self._banner_text, self.banner_button = QLabel(wordWrap=True), primary(QPushButton())
         self._banner_text.setTextFormat(Qt.TextFormat.PlainText)
         self.banner_button.clicked.connect(lambda: self._banner_action())
         self._banner_action = lambda: None
@@ -65,22 +70,27 @@ class MainWindow(QMainWindow):
         self.queue_page = QueuePage(controller)
         self.profiles_page = ProfilesPage(controller)
         self.settings_page = SettingsPage(controller)
-        self.pages = QTabWidget()
+        self.pages = QStackedWidget()
         for page, name in ((self.queue_page, "Queue"), (self.profiles_page, "Profiles"),
                            (LogPage(controller), "Log"), (self.settings_page, "Settings")):
-            self.pages.addTab(page, name)
+            self.pages.addWidget(page)
+            self.nav.addTab(name)
+        self.nav.currentChanged.connect(self.pages.setCurrentIndex)
+        self.pages.currentChanged.connect(self.nav.setCurrentIndex)
         self.queue_page.profile_chosen.connect(self._remember_drop_profile)
         self.profiles_page.changed.connect(self.queue_page.show_profiles)
 
-        body = QWidget()
+        body = QWidget(objectName="body")
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(16, GAP, 16, 16)
-        layout.setSpacing(GAP)
+        layout.setContentsMargins(24, 14, 24, 24)
+        layout.setSpacing(14)
         layout.addLayout(header)
         layout.addWidget(self.banner)
         layout.addWidget(self.pages, 1)
         self.setCentralWidget(body)
-        self.setStyleSheet(stylesheet())
+        body.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        body.setFocus()  # so that no control looks picked at the start
+        apply(self)
 
         self.tray = QSystemTrayIcon(icon(), self)
         menu = QMenu(self)
@@ -100,11 +110,9 @@ class MainWindow(QMainWindow):
 
     def _show_status(self) -> None:
         state, text = self._controller.status()
-        self._dot.setStyleSheet(f"color: {STATUS_COLOURS[state]};")
-        self._status.setText(text if len(text) < 60 else text[:57] + "…")
+        self._dot.setStyleSheet(f"color: {self._dot_colour(state)};")
+        self._status.setText(text if len(text) < 40 else text[:37] + "…")
         self._status.setToolTip(text)
-        gpu = next((c.detail for c in self._controller.checks if c.key == "gpu" and c.ok), "")
-        self._gpu.setText(f"· {gpu}" if gpu else "")
         pausing = bool(self._controller.pause.describe())
         paused = state == "paused"
         self.resume_button.setText("Resume" if paused else "Cancel pause")
@@ -114,6 +122,11 @@ class MainWindow(QMainWindow):
         running = self._controller.queue.running
         self.tray.setToolTip(f"{APP_NAME}: {text}" + (f"\n{running.path[-60:]}" if running else ""))
         self._show_banner(state, text)
+
+    @staticmethod
+    def _dot_colour(state: str) -> str:
+        t = theme()
+        return {"problem": t.problem, "ready": t.good, "busy": t.good}.get(state, t.quiet)
 
     def _show_banner(self, state: str, text: str) -> None:
         if state == "old":
@@ -134,6 +147,7 @@ class MainWindow(QMainWindow):
         self.banner_button.setText(button)
         self.banner_button.setEnabled(True)
         self._banner_action = action
+        flag(self.banner, "problem", self._controller.status()[0] == "problem")
         self.banner.show()
 
     def _dismiss_warning(self) -> None:
@@ -282,8 +296,15 @@ class MainWindow(QMainWindow):
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
-        if event.type() == QEvent.Type.ApplicationPaletteChange:  # Windows went light or dark
-            self.setStyleSheet(stylesheet())
+        if event.type() in (QEvent.Type.ApplicationPaletteChange, QEvent.Type.ThemeChange) \
+                and self._mode != mode():  # Windows went light, dark or to high contrast
+            self._mode = mode()
+            QTimer.singleShot(0, self._recolour)  # Qt is still busy with its own colours
+
+    def _recolour(self) -> None:
+        apply(self)
+        self._show_status()
+        self.settings_page.show_checks()
 
 
 def next_time(hour: int, minute: int, now: datetime) -> datetime:
