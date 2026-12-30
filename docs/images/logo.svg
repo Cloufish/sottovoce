@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Sottovoce</title>
   <path fill="#FFC933" d="M12 2H52A12 12 0 0 1 64 14V28A12 12 0 0 1 52 40H50A4 4 0 0 0 46 44V50A12 12 0 0 1 34 62H12A12 12 0 0 1 0 50V14A12 12 0 0 1 12 2Z"/>
-  <g fill="#221C4B">
+  <g fill="#1A1A1A">
     <rect x="9.5" y="16" width="6.6" height="11" rx="3.3"/>
     <rect x="19.1" y="9" width="6.6" height="25" rx="3.3"/>
     <rect x="28.7" y="13.5" width="6.6" height="16" rx="3.3"/>

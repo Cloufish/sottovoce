@@ -90,7 +90,8 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(body)
         body.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         body.setFocus()  # so that no control looks picked at the start
-        apply(self)
+        apply(self, controller.settings.theme)
+        self.settings_page.theme_chosen.connect(self._recolour)
 
         self.tray = QSystemTrayIcon(icon(), self)
         menu = QMenu(self)
@@ -302,7 +303,8 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self._recolour)  # Qt is still busy with its own colours
 
     def _recolour(self) -> None:
-        apply(self)
+        apply(self, self._controller.settings.theme)
+        self.profiles_page.show_folders()
         self._show_status()
         self.settings_page.show_checks()
 

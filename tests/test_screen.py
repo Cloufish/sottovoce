@@ -120,7 +120,7 @@ def test_the_window_follows_windows(world, qtbot, monkeypatch):
     from whisperx_transcriber.ui import main_window
     window = MainWindow(world.controller())
     qtbot.addWidget(window)
-    for name, page in (("dark", style.DARK.page), ("light", style.LIGHT.page)):
+    for name, page in (("dark", style.LOOKS["black"].dark.page), ("light", style.LOOKS["black"].light.page)):
         for module in (style, main_window):
             monkeypatch.setattr(module, "mode", lambda name=name: name)
         window._mode = "something else"

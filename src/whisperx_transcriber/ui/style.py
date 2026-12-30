@@ -1,6 +1,7 @@
-"""Colours, type and the icon. The colours are the logo's: subtitle yellow and
-ink. Yellow is kept for words that were transcribed and for a page's one main
-action. The window follows Windows' light, dark and high contrast modes."""
+"""Colours, type and the icon. Every theme has the logo's subtitle yellow,
+which is kept for words that were transcribed and for a page's one main action.
+Windows says whether a theme is light or dark, and its high contrast mode
+overrides them all."""
 
 import ctypes
 import sys
@@ -8,14 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette
+from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QGridLayout, QLabel, QListWidget, QTableView
 
 GAP = 12
-YELLOW, INK = "#FFC933", "#221C4B"
+YELLOW = "#FFC933"
 # Fansubs have been set in Trebuchet for decades, and Windows comes with it.
 CAPTION_FONT = "Trebuchet MS"
-BODY_FONTS = ["Segoe UI Variable Text", "Segoe UI"]
 
 
 @dataclass(frozen=True)
@@ -34,16 +34,54 @@ class Theme:
     screen_quiet: str
     screen_line: str
     screen_box: str  # a caption that isn't a subtitle
+    on_caption: str
     caption: str = YELLOW
-    on_caption: str = INK
 
 
-LIGHT = Theme(page="#F5F4FA", surface="#FFFFFF", line="#D5D1E4", text=INK, quiet="#5F5A80", hover="#EAE8F4",
-              chosen="#E0DDF0", problem="#B3261E", good="#1F7A4D", screen=INK, on_screen="#FFFFFF",
-              screen_quiet="#B9B3DE", screen_line="#7C73BA", screen_box="#39316F")
-DARK = Theme(page="#18142E", surface="#211C3F", line="#443D70", text="#EFEDF9", quiet="#ABA5CE", hover="#2C2653",
-             chosen="#3A3268", problem="#FF9C92", good="#6FD3A0", screen="#30286A", on_screen="#FFFFFF",
-             screen_quiet="#C1BBE6", screen_line="#857BC6", screen_box="#463C8C")
+@dataclass(frozen=True)
+class Look:
+    """What Settings calls a theme."""
+    title: str
+    light: Theme
+    dark: Theme
+
+
+# The first one is used until another is chosen.
+LOOKS = {
+    "black": Look("Black", Theme(
+        page="#F4F4F4", surface="#FFFFFF", line="#D4D4D4", text="#1A1A1A", quiet="#5C5C5C", hover="#EAEAEA",
+        chosen="#E0E0E0", problem="#B3261E", good="#1F7A4D", screen="#1A1A1A", on_screen="#FFFFFF",
+        screen_quiet="#B8B8B8", screen_line="#7D7D7D", screen_box="#3A3A3A", on_caption="#1A1A1A"), Theme(
+        page="#1B1B1B", surface="#242424", line="#484848", text="#F0F0F0", quiet="#ABABAB", hover="#2E2E2E",
+        chosen="#3B3B3B", problem="#FF9C92", good="#6FD3A0", screen="#000000", on_screen="#FFFFFF",
+        screen_quiet="#B0B0B0", screen_line="#808080", screen_box="#333333", on_caption="#1A1A1A")),
+    "green": Look("Green", Theme(
+        page="#F2F6F3", surface="#FFFFFF", line="#CBD8D0", text="#12332B", quiet="#4A665D", hover="#E4EDE7",
+        chosen="#D5E4DB", problem="#B3261E", good="#1F7A4D", screen="#12433A", on_screen="#FFFFFF",
+        screen_quiet="#A9CCC0", screen_line="#5E9584", screen_box="#1F5A4E", on_caption="#12332B"), Theme(
+        page="#0E1F1A", surface="#152B25", line="#34554B", text="#E9F3EE", quiet="#9DBDB1", hover="#1D3830",
+        chosen="#274A40", problem="#FF9C92", good="#6FD3A0", screen="#175045", on_screen="#FFFFFF",
+        screen_quiet="#B4D6CA", screen_line="#67A393", screen_box="#256A5C", on_caption="#12332B")),
+    "red": Look("Red", Theme(
+        page="#F9F4F2", surface="#FFFFFF", line="#E2D0CB", text="#3A1512", quiet="#7A544E", hover="#F2E6E2",
+        chosen="#EBD8D3", problem="#B3261E", good="#1F7A4D", screen="#6B1A1A", on_screen="#FFFFFF",
+        screen_quiet="#E5BDB6", screen_line="#C0736B", screen_box="#852A28", on_caption="#3A1512"), Theme(
+        page="#1F0F0E", surface="#2B1716", line="#5C3632", text="#F8ECEA", quiet="#CBA7A1", hover="#3A201E",
+        chosen="#4B2A27", problem="#FFB4A8", good="#6FD3A0", screen="#741F1E", on_screen="#FFFFFF",
+        screen_quiet="#EBC6C0", screen_line="#C67A72", screen_box="#8E3230", on_caption="#3A1512")),
+    "purple": Look("Purple", Theme(
+        page="#F5F4FA", surface="#FFFFFF", line="#D5D1E4", text="#221C4B", quiet="#5F5A80", hover="#EAE8F4",
+        chosen="#E0DDF0", problem="#B3261E", good="#1F7A4D", screen="#221C4B", on_screen="#FFFFFF",
+        screen_quiet="#B9B3DE", screen_line="#7C73BA", screen_box="#39316F", on_caption="#221C4B"), Theme(
+        page="#18142E", surface="#211C3F", line="#443D70", text="#EFEDF9", quiet="#ABA5CE", hover="#2C2653",
+        chosen="#3A3268", problem="#FF9C92", good="#6FD3A0", screen="#30286A", on_screen="#FFFFFF",
+        screen_quiet="#C1BBE6", screen_line="#857BC6", screen_box="#463C8C", on_caption="#221C4B")),
+}
+
+
+def look(name: str) -> Look:
+    """An unknown name, from a newer version perhaps, gives the usual one."""
+    return LOOKS.get(name) or next(iter(LOOKS.values()))
 
 
 def _contrast(palette: QPalette) -> Theme:
@@ -56,7 +94,7 @@ def _contrast(palette: QPalette) -> Theme:
                  screen_box=base, caption=chosen, on_caption=on_chosen)
 
 
-_theme = LIGHT
+_theme = look("").light
 
 
 def theme() -> Theme:
@@ -82,19 +120,16 @@ def mode() -> str:
     return "dark" if QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark else "light"
 
 
-def apply(window) -> None:
-    """Colour the whole app, and this window's widgets."""
+def apply(window, name: str) -> None:
+    """Colour the whole app, and this window's widgets, in one of the LOOKS."""
     global _theme
     app = QApplication.instance()
     if mode() == "contrast":
         app.setPalette(QPalette())
         _theme = _contrast(app.palette())
     else:
-        _theme = DARK if mode() == "dark" else LIGHT
+        _theme = look(name).dark if mode() == "dark" else look(name).light
         app.setPalette(_palette(_theme))
-    font = QFont(BODY_FONTS)
-    font.setPointSize(10)
-    app.setFont(font)
     window.setStyleSheet(stylesheet())
 
 
@@ -269,6 +304,22 @@ class HintTable(_Hint, QTableView):
 
 class HintList(_Hint, QListWidget):
     pass
+
+
+def swatch(name: str) -> QIcon:
+    """A theme in small: the screen with a caption on it."""
+    colours, picture = look(name).light, QPixmap(48, 32)
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor(colours.screen_line), 2))
+    painter.setBrush(QColor(colours.screen))
+    painter.drawRoundedRect(1, 1, 46, 30, 6, 6)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(colours.caption))
+    painter.drawRoundedRect(8, 17, 26, 8, 3, 3)
+    painter.end()
+    return QIcon(picture)
 
 
 def icon() -> QIcon:

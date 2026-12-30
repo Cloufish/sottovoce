@@ -16,7 +16,7 @@ from PySide6.QtGui import QImage, QPainter
 from PySide6.QtSvg import QSvgRenderer
 
 ROOT = Path(__file__).resolve().parent.parent
-YELLOW, INK = "#FFC933", "#221C4B"
+YELLOW, INK = "#FFC933", "#1A1A1A"
 
 
 @dataclass

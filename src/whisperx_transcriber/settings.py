@@ -33,6 +33,7 @@ class Settings:
     cohere_env_path: str = "~/cohere-transcribe"
     start_at_logon: bool = False
     drop_profile: str = ""
+    theme: str = "black"  # one of ui.style.LOOKS
     legacy_declined: bool = False
     tray_hint_shown: bool = False
 

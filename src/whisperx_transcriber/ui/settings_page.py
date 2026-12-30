@@ -2,13 +2,13 @@
 
 import re
 
-from PySide6.QtCore import QObject, QProcess, Signal
+from PySide6.QtCore import QObject, QProcess, QSize, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from .. import autostart, background, environment, languages, models, wsl
 from ..settings import Settings
-from .style import GAP, form, primary, quiet, theme, title
+from .style import GAP, LOOKS, form, primary, quiet, swatch, theme, title
 
 DEFAULT_DISTRO = "WSL's default"
 
@@ -68,6 +68,8 @@ class Setup(QObject):
 
 
 class SettingsPage(QWidget):
+    theme_chosen = Signal()
+
     def __init__(self, controller):
         super().__init__()
         self._controller = controller
@@ -78,6 +80,13 @@ class SettingsPage(QWidget):
         self.model.addItem("WhisperX for every language", models.WHISPERX)
         self.model.setCurrentIndex(self.model.findData(settings.model))
         self.model.activated.connect(self._save_environment)
+        self.theme = QComboBox()
+        self.theme.setIconSize(QSize(24, 16))
+        for name, look in LOOKS.items():
+            self.theme.addItem(swatch(name), look.title, name)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(settings.theme)))
+        self.theme.activated.connect(self._save_theme)
+        self.theme.setMaximumWidth(200)
         self.logon = QCheckBox("Start when I log on to Windows, in the tray")
         self.logon.toggled.connect(self._set_logon)
         self.scan = QSpinBox(minimum=1, maximum=1440, suffix=" min", value=settings.scan_minutes)
@@ -96,8 +105,8 @@ class SettingsPage(QWidget):
         everyday = form(
             ("Speech model", self.model),
             ("", quiet(f"Cohere knows {', '.join(known[:7])},\n{', '.join(known[7:])}.", wrap=False)),
-            ("Look for new files every", self.scan), ("Free the graphics card after", self.idle),
-            ("", self.logon), label_width=180)
+            ("Look for new files every", self.scan), ("Free the graphics card after", self.idle), label_width=180)
+        app = form(("Theme", self.theme), ("", self.logon), label_width=180)
         linux = form(("Linux distribution", self.distro), ("Cohere environment", self.cohere_env_path),
                      ("WhisperX environment", self.env_path), label_width=180)
 
@@ -122,6 +131,9 @@ class SettingsPage(QWidget):
         inner.setSpacing(GAP)
         inner.addWidget(title("Transcribing"))
         inner.addLayout(everyday)
+        inner.addSpacing(2 * GAP)
+        inner.addWidget(title("App"))
+        inner.addLayout(app)
         inner.addSpacing(2 * GAP)
         inner.addWidget(title("Speech models in WSL"))
         inner.addLayout(self._checks)
@@ -161,6 +173,12 @@ class SettingsPage(QWidget):
         self._controller.settings.start_at_logon = on
         self._controller.save_settings()
 
+    def _save_theme(self) -> None:
+        if self._controller.settings.theme != self.theme.currentData():
+            self._controller.settings.theme = self.theme.currentData()
+            self._controller.save_settings()
+            self.theme_chosen.emit()
+
     def _save_times(self) -> None:
         settings = self._controller.settings
         if (self.scan.value(), self.idle.value()) != (settings.scan_minutes, settings.idle_minutes):
@@ -186,7 +204,7 @@ class SettingsPage(QWidget):
             self._checks.addWidget(quiet("Checking…"), 0, 0, 1, 3)
         for row, check in enumerate(checks):
             mark = QLabel("Ready" if check.ok else "Missing")
-            mark.setStyleSheet(f"color: {theme().good if check.ok else theme().problem}; font-weight: 600;")
+            mark.setStyleSheet(f"color: {theme().good if check.ok else theme().problem}; font-weight: 700;")
             self._checks.addWidget(mark, row, 0)
             self._checks.addWidget(QLabel(check.title), row, 1)
             self._checks.addWidget(quiet(check.detail), row, 2)

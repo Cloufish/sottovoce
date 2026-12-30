@@ -115,6 +115,8 @@ Keep the `sottovoce` folder: the app runs from it.
 
 **Transcribing something again.** Delete the `.srt` of a file in a watched folder, and the app makes a new one the next time it looks. For any other file, drop it on the window.
 
+**Themes.** In Settings, choose Black, Green, Red or Purple. Each has a light and a dark version, and the window uses the one Windows is set to.
+
 **Reading along.** While a file is transcribed, the window plays the subtitles of the file before it, so you can see at a glance whether they are right.
 
 **Pausing.** Pause now, after the current file, after a number of files, or at a set time. "Pause now" also frees the graphics card. If you quit or shut down, the waiting files are picked up again at the next start.

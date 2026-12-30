@@ -95,7 +95,7 @@ class ProfilesPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(left, 2)
         layout.addWidget(self._form, 5)
-        controller.scanned.connect(self._show_folders)
+        controller.scanned.connect(self.show_folders)
         controller.environment_changed.connect(self._show_model)
         self.reload()
 
@@ -131,7 +131,7 @@ class ProfilesPage(QWidget):
         self.name.setText(profile.name if profile else "")
         self.language.setCurrentIndex(max(0, self.language.findData(profile.language)) if profile else 0)
         self._show_model()
-        self._show_folders()
+        self.show_folders()
 
     def _show_model(self) -> None:
         profile, preferred = self._current(), self._controller.settings.model
@@ -146,7 +146,7 @@ class ProfilesPage(QWidget):
             text += " Cohere doesn't know this language."
         self.used.setText(text)
 
-    def _show_folders(self) -> None:
+    def show_folders(self) -> None:
         row, profile = self.folders.currentRow(), self._current()
         self.folders.clear()
         for folder in profile.folders if profile else []:
@@ -221,12 +221,12 @@ class ProfilesPage(QWidget):
             self.warn(f"{folder} already belongs to the profile “{owner.name}”.")
             return
         profile.folders.append(folder)
-        self._show_folders()
+        self.show_folders()
         self._save()
 
     def _drop_folder(self) -> None:
         row = self.folders.currentRow()
         if row >= 0:
             del self._current().folders[row]
-            self._show_folders()
+            self.show_folders()
             self._save()
